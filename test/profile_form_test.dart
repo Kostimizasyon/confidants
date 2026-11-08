@@ -150,5 +150,69 @@ void main() {
       // Fields transition in-place to clickable TextFields
       expect(find.byType(TextField), findsWidgets);
     });
+
+    testWidgets('stacks items in Likes, Important Dates, and Important Events and saves them', (
+      WidgetTester tester,
+    ) async {
+      UserProfile? savedProfile;
+      final emptyProfile = UserProfile.empty(profileHash: 'hash_stack');
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          child: ProfileForm(
+            initialProfile: emptyProfile,
+            isNew: true,
+            onSave: (profile, {bool addToDeviceContacts = false}) {
+              savedProfile = profile;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter name
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, 'Clara');
+      await tester.pumpAndSettle();
+
+      // Find the Likes TextField by its label text and stack two items
+      final likesField = find.widgetWithText(TextField, 'Likes');
+      await tester.ensureVisible(likesField);
+      await tester.enterText(likesField, 'Matcha');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      // 'Matcha' is now stacked above the input field
+      expect(find.text('Matcha'), findsOneWidget);
+
+      await tester.enterText(likesField, 'Vinyl records');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Vinyl records'), findsOneWidget);
+
+      // Find Important Dates and Important Events fields
+      final datesField = find.widgetWithText(TextField, 'Important Dates');
+      await tester.ensureVisible(datesField);
+      await tester.enterText(datesField, '2026-05-14 — Anniversary');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      final eventsField = find.widgetWithText(TextField, 'Important Events');
+      await tester.ensureVisible(eventsField);
+      await tester.enterText(eventsField, 'Graduated architecture school');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      // Tap Save Profile button
+      final saveButton = find.byType(FilledButton);
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(savedProfile, isNotNull);
+      expect(savedProfile!.likes, ['Matcha', 'Vinyl records']);
+      expect(savedProfile!.importantDates, ['2026-05-14 — Anniversary']);
+      expect(savedProfile!.importantEvents, ['Graduated architecture school']);
+    });
   });
 }

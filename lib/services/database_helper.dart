@@ -11,7 +11,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'confidants.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   static const String tableProfiles = 'profiles';
   static const String tableCustomFields = 'custom_fields';
@@ -60,6 +60,8 @@ class DatabaseHelper {
         likes TEXT NOT NULL,
         dislikes TEXT NOT NULL,
         hobbies TEXT NOT NULL,
+        important_dates TEXT NOT NULL DEFAULT '',
+        important_events TEXT NOT NULL DEFAULT '',
         avatar_icon TEXT NOT NULL DEFAULT 'user',
         is_favorite INTEGER NOT NULL DEFAULT 0,
         phone_normalized TEXT NOT NULL DEFAULT '',
@@ -140,6 +142,14 @@ class DatabaseHelper {
       }
       await batch.commit(noResult: true);
       await _createSearchIndexes(db);
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+        "ALTER TABLE $tableProfiles ADD COLUMN important_dates TEXT NOT NULL DEFAULT ''",
+      );
+      await db.execute(
+        "ALTER TABLE $tableProfiles ADD COLUMN important_events TEXT NOT NULL DEFAULT ''",
+      );
     }
   }
 

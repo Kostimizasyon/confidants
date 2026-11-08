@@ -45,9 +45,17 @@ class ProfileFormState extends State<ProfileForm> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   late final TextEditingController _notesController;
-  late final TextEditingController _likesController;
-  late final TextEditingController _dislikesController;
-  late final TextEditingController _hobbiesController;
+  late final TextEditingController _likeInputController;
+  late final TextEditingController _dislikeInputController;
+  late final TextEditingController _hobbyInputController;
+  late final TextEditingController _importantDateInputController;
+  late final TextEditingController _importantEventInputController;
+
+  late List<String> _likes;
+  late List<String> _dislikes;
+  late List<String> _hobbies;
+  late List<String> _importantDates;
+  late List<String> _importantEvents;
 
   late String _avatarIcon;
   late bool _isFavorite;
@@ -71,9 +79,16 @@ class ProfileFormState extends State<ProfileForm> {
       _phoneController.text = widget.initialProfile.phoneNumber;
       _emailController.text = widget.initialProfile.email ?? '';
       _notesController.text = widget.initialProfile.notesToRemember;
-      _likesController.text = widget.initialProfile.likes.join(', ');
-      _dislikesController.text = widget.initialProfile.dislikes.join(', ');
-      _hobbiesController.text = widget.initialProfile.hobbies.join(', ');
+      _likes = List<String>.from(widget.initialProfile.likes);
+      _dislikes = List<String>.from(widget.initialProfile.dislikes);
+      _hobbies = List<String>.from(widget.initialProfile.hobbies);
+      _importantDates = List<String>.from(widget.initialProfile.importantDates);
+      _importantEvents = List<String>.from(widget.initialProfile.importantEvents);
+      _likeInputController.clear();
+      _dislikeInputController.clear();
+      _hobbyInputController.clear();
+      _importantDateInputController.clear();
+      _importantEventInputController.clear();
       _avatarIcon = widget.initialProfile.avatarIcon;
       _isFavorite = widget.initialProfile.isFavorite;
       _birthday = widget.initialProfile.birthday;
@@ -88,9 +103,17 @@ class ProfileFormState extends State<ProfileForm> {
     _phoneController = TextEditingController(text: p.phoneNumber);
     _emailController = TextEditingController(text: p.email ?? '');
     _notesController = TextEditingController(text: p.notesToRemember);
-    _likesController = TextEditingController(text: p.likes.join(', '));
-    _dislikesController = TextEditingController(text: p.dislikes.join(', '));
-    _hobbiesController = TextEditingController(text: p.hobbies.join(', '));
+    _likeInputController = TextEditingController();
+    _dislikeInputController = TextEditingController();
+    _hobbyInputController = TextEditingController();
+    _importantDateInputController = TextEditingController();
+    _importantEventInputController = TextEditingController();
+
+    _likes = List<String>.from(p.likes);
+    _dislikes = List<String>.from(p.dislikes);
+    _hobbies = List<String>.from(p.hobbies);
+    _importantDates = List<String>.from(p.importantDates);
+    _importantEvents = List<String>.from(p.importantEvents);
 
     _avatarIcon = p.avatarIcon;
     _isFavorite = p.isFavorite;
@@ -106,9 +129,11 @@ class ProfileFormState extends State<ProfileForm> {
     _phoneController.dispose();
     _emailController.dispose();
     _notesController.dispose();
-    _likesController.dispose();
-    _dislikesController.dispose();
-    _hobbiesController.dispose();
+    _likeInputController.dispose();
+    _dislikeInputController.dispose();
+    _hobbyInputController.dispose();
+    _importantDateInputController.dispose();
+    _importantEventInputController.dispose();
     super.dispose();
   }
 
@@ -234,6 +259,42 @@ class ProfileFormState extends State<ProfileForm> {
     );
   }
 
+  Future<void> _pickImportantDatePrefix() async {
+    if (!widget.isEditing) return;
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(1920),
+      lastDate: DateTime(now.year + 20),
+    );
+    if (picked != null && mounted) {
+      final isoDate =
+          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      final current = _importantDateInputController.text.trim();
+      setState(() {
+        if (current.isEmpty) {
+          _importantDateInputController.text = '$isoDate — ';
+        } else {
+          _importantDateInputController.text = '$isoDate — $current';
+        }
+        _importantDateInputController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _importantDateInputController.text.length),
+        );
+      });
+    }
+  }
+
+  List<String> _mergedStackedList(
+    List<String> existing,
+    TextEditingController inputController,
+  ) {
+    final pending = inputController.text.trim();
+    if (pending.isEmpty) return List<String>.from(existing);
+    inputController.clear();
+    return [...existing, pending];
+  }
+
   void submit() {
     final initial = widget.initialProfile;
     final rawPhone = _phoneController.text.trim();
@@ -252,6 +313,14 @@ class ProfileFormState extends State<ProfileForm> {
         .where((f) => f.fieldKey.trim().isNotEmpty)
         .toList();
 
+    _likes = _mergedStackedList(_likes, _likeInputController);
+    _dislikes = _mergedStackedList(_dislikes, _dislikeInputController);
+    _hobbies = _mergedStackedList(_hobbies, _hobbyInputController);
+    _importantDates =
+        _mergedStackedList(_importantDates, _importantDateInputController);
+    _importantEvents =
+        _mergedStackedList(_importantEvents, _importantEventInputController);
+
     final updated = UserProfile(
       id: initial.id,
       profileHash: computedHash,
@@ -261,9 +330,11 @@ class ProfileFormState extends State<ProfileForm> {
       email: _emptyToNull(_emailController.text),
       birthday: _birthday,
       notesToRemember: _notesController.text.trim(),
-      likes: _splitCommaList(_likesController.text),
-      dislikes: _splitCommaList(_dislikesController.text),
-      hobbies: _splitCommaList(_hobbiesController.text),
+      likes: _likes,
+      dislikes: _dislikes,
+      hobbies: _hobbies,
+      importantDates: _importantDates,
+      importantEvents: _importantEvents,
       avatarIcon: _avatarIcon,
       isFavorite: _isFavorite,
       isTrainingEnabled: _isTrainingEnabled,
@@ -281,15 +352,6 @@ class ProfileFormState extends State<ProfileForm> {
   String? _emptyToNull(String raw) {
     final trimmed = raw.trim();
     return trimmed.isEmpty ? null : trimmed;
-  }
-
-  List<String> _splitCommaList(String raw) {
-    if (raw.trim().isEmpty) return const [];
-    return raw
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
   }
 
   Widget _buildIsland({
@@ -413,6 +475,199 @@ class ProfileFormState extends State<ProfileForm> {
           hintText: hint,
           prefixIcon: Icon(icon, size: 18, color: iconBadgeColor),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStackedListRow({
+    required BuildContext context,
+    required bool isDark,
+    required IconData icon,
+    required Color iconBadgeColor,
+    required String label,
+    required String hint,
+    required List<String> items,
+    required TextEditingController inputController,
+    required ValueChanged<List<String>> onChanged,
+    VoidCallback? onPickDate,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final secondaryColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final itemBg = isDark ? AppColors.navBarDark : AppColors.navBarLight;
+    final itemBorder =
+        isDark ? AppColors.navBarBorderDark : AppColors.navBarBorderLight;
+
+    void addEntry() {
+      final val = inputController.text.trim();
+      if (val.isEmpty) return;
+      inputController.clear();
+      onChanged([...items, val]);
+    }
+
+    void removeEntry(int index) {
+      final updated = List<String>.from(items)..removeAt(index);
+      onChanged(updated);
+    }
+
+    if (!widget.isEditing) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: secondaryColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  if (items.isEmpty)
+                    Text(
+                      '—',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: secondaryColor,
+                      ),
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: items
+                          .map(
+                            (item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: itemBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: itemBorder),
+                                ),
+                                child: Text(
+                                  item,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconBadgeColor.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: iconBadgeColor),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (items.isNotEmpty) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                      decoration: BoxDecoration(
+                        color: itemBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: itemBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 15, color: iconBadgeColor),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              items[i],
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () => removeEntry(i),
+                            icon: Icon(
+                              LucideIcons.x,
+                              size: 16,
+                              color: secondaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
+          TextField(
+            controller: inputController,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => addEntry(),
+            decoration: InputDecoration(
+              labelText: label,
+              hintText: hint,
+              prefixIcon: Icon(icon, size: 18, color: iconBadgeColor),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onPickDate != null)
+                    IconButton(
+                      onPressed: onPickDate,
+                      tooltip: l10n.pickDateTooltip,
+                      icon: Icon(
+                        LucideIcons.calendar,
+                        size: 18,
+                        color: iconBadgeColor,
+                      ),
+                    ),
+                  IconButton(
+                    onPressed: addEntry,
+                    tooltip: l10n.addRowButton,
+                    icon: Icon(
+                      LucideIcons.plus,
+                      size: 18,
+                      color: iconBadgeColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -689,40 +944,79 @@ class ProfileFormState extends State<ProfileForm> {
                 height: 16,
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
-              _buildEditableIslandRow(
+              _buildStackedListRow(
                 context: context,
                 isDark: isDark,
                 icon: LucideIcons.thumbsUp,
                 iconBadgeColor: AppColors.success,
                 label: l10n.fieldLikes,
                 hint: l10n.hintLikes,
-                controller: _likesController,
+                items: _likes,
+                inputController: _likeInputController,
+                onChanged: (updated) => setState(() => _likes = updated),
               ),
               Divider(
                 height: 16,
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
-              _buildEditableIslandRow(
+              _buildStackedListRow(
                 context: context,
                 isDark: isDark,
                 icon: LucideIcons.thumbsDown,
                 iconBadgeColor: AppColors.error,
                 label: l10n.fieldDislikes,
                 hint: l10n.hintDislikes,
-                controller: _dislikesController,
+                items: _dislikes,
+                inputController: _dislikeInputController,
+                onChanged: (updated) => setState(() => _dislikes = updated),
               ),
               Divider(
                 height: 16,
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
-              _buildEditableIslandRow(
+              _buildStackedListRow(
                 context: context,
                 isDark: isDark,
                 icon: LucideIcons.compass,
                 iconBadgeColor: AppColors.gradientSkyEnd,
                 label: l10n.fieldHobbies,
                 hint: l10n.hintHobbies,
-                controller: _hobbiesController,
+                items: _hobbies,
+                inputController: _hobbyInputController,
+                onChanged: (updated) => setState(() => _hobbies = updated),
+              ),
+              Divider(
+                height: 16,
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
+              _buildStackedListRow(
+                context: context,
+                isDark: isDark,
+                icon: LucideIcons.calendarHeart,
+                iconBadgeColor: AppColors.gradientPeachStart,
+                label: l10n.fieldImportantDates,
+                hint: l10n.hintImportantDates,
+                items: _importantDates,
+                inputController: _importantDateInputController,
+                onChanged: (updated) =>
+                    setState(() => _importantDates = updated),
+                onPickDate: _pickImportantDatePrefix,
+              ),
+              Divider(
+                height: 16,
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
+              _buildStackedListRow(
+                context: context,
+                isDark: isDark,
+                icon: LucideIcons.milestone,
+                iconBadgeColor: AppColors.gradientLavenderEnd,
+                label: l10n.fieldImportantEvents,
+                hint: l10n.hintImportantEvents,
+                items: _importantEvents,
+                inputController: _importantEventInputController,
+                onChanged: (updated) =>
+                    setState(() => _importantEvents = updated),
               ),
             ],
           ),

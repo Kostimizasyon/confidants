@@ -371,19 +371,34 @@ class _DialerPageState extends State<DialerPage> {
       );
     }
 
+    final sections = CallLogTile.groupByDate(_callLogs);
+    final rows = <Widget Function()>[];
+    for (final section in sections) {
+      final headerLabel = CallLogTile.formatDateHeader(context, section.key);
+      rows.add(() => CallDateSectionHeader(label: headerLabel));
+      final members = section.value;
+      for (var i = 0; i < members.length; i++) {
+        final entry = members[i];
+        final isFirst = i == 0;
+        final isLast = i == members.length - 1;
+        rows.add(
+          () => CallLogTile(
+            entry: entry,
+            isFirst: isFirst,
+            isLast: isLast,
+            onCall: () => _call(entry.number),
+            onTap: () => _openEntryOptions(entry),
+          ),
+        );
+      }
+    }
+
     return RefreshIndicator(
       onRefresh: _loadCallLogs,
       child: ListView.builder(
-        padding: const EdgeInsets.only(top: 8, bottom: 84),
-        itemCount: _callLogs.length,
-        itemBuilder: (context, index) {
-          final entry = _callLogs[index];
-          return CallLogTile(
-            entry: entry,
-            onCall: () => _call(entry.number),
-            onTap: () => _openEntryOptions(entry),
-          );
-        },
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+        itemCount: rows.length,
+        itemBuilder: (context, index) => rows[index](),
       ),
     );
   }

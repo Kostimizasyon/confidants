@@ -490,22 +490,43 @@ class AppLocalizationsTr extends AppLocalizations {
       'Önemli kişisel bağlam, hikâyeler ve hatırlatmalar...';
 
   @override
-  String get fieldLikes => 'Sevdikleri (virgülle ayırın)';
+  String get fieldLikes => 'Sevdikleri';
 
   @override
-  String get hintLikes => 'Matcha, caz, bilim kurgu kitapları';
+  String get hintLikes => 'ör. Matcha';
 
   @override
-  String get fieldDislikes => 'Sevmedikleri (virgülle ayırın)';
+  String get fieldDislikes => 'Sevmedikleri';
 
   @override
-  String get hintDislikes => 'Kalabalık yerler, kişniş';
+  String get hintDislikes => 'ör. Kalabalık yerler';
 
   @override
-  String get fieldHobbies => 'Hobiler ve İlgi Alanları (virgülle ayırın)';
+  String get fieldHobbies => 'Hobiler ve İlgi Alanları';
 
   @override
-  String get hintHobbies => 'Kaya tırmanışı, analog fotoğrafçılık, satranç';
+  String get hintHobbies => 'ör. Analog fotoğrafçılık';
+
+  @override
+  String get fieldImportantDates => 'Önemli Tarihler';
+
+  @override
+  String get hintImportantDates => 'ör. 2026-05-14 — Yıldönümü';
+
+  @override
+  String get fieldImportantEvents => 'Önemli Olaylar';
+
+  @override
+  String get hintImportantEvents => 'ör. Üniversiteden mezuniyet';
+
+  @override
+  String get pickDateTooltip => 'Tarih Seç';
+
+  @override
+  String get callDateToday => 'Bugün';
+
+  @override
+  String get callDateYesterday => 'Dün';
 
   @override
   String get selectBirthday => 'Doğum Günü Seç';

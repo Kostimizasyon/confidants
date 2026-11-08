@@ -935,38 +935,80 @@ abstract class AppLocalizations {
   /// No description provided for @fieldLikes.
   ///
   /// In en, this message translates to:
-  /// **'Likes (comma-separated)'**
+  /// **'Likes'**
   String get fieldLikes;
 
   /// No description provided for @hintLikes.
   ///
   /// In en, this message translates to:
-  /// **'Matcha, jazz, sci-fi books'**
+  /// **'e.g. Matcha'**
   String get hintLikes;
 
   /// No description provided for @fieldDislikes.
   ///
   /// In en, this message translates to:
-  /// **'Dislikes (comma-separated)'**
+  /// **'Dislikes'**
   String get fieldDislikes;
 
   /// No description provided for @hintDislikes.
   ///
   /// In en, this message translates to:
-  /// **'Crowded places, cilantro'**
+  /// **'e.g. Crowded places'**
   String get hintDislikes;
 
   /// No description provided for @fieldHobbies.
   ///
   /// In en, this message translates to:
-  /// **'Hobbies & Interests (comma-separated)'**
+  /// **'Hobbies & Interests'**
   String get fieldHobbies;
 
   /// No description provided for @hintHobbies.
   ///
   /// In en, this message translates to:
-  /// **'Bouldering, analog photography, chess'**
+  /// **'e.g. Analog photography'**
   String get hintHobbies;
+
+  /// No description provided for @fieldImportantDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Important Dates'**
+  String get fieldImportantDates;
+
+  /// No description provided for @hintImportantDates.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 2026-05-14 — Anniversary'**
+  String get hintImportantDates;
+
+  /// No description provided for @fieldImportantEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Important Events'**
+  String get fieldImportantEvents;
+
+  /// No description provided for @hintImportantEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Graduated college'**
+  String get hintImportantEvents;
+
+  /// No description provided for @pickDateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Date'**
+  String get pickDateTooltip;
+
+  /// No description provided for @callDateToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get callDateToday;
+
+  /// No description provided for @callDateYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get callDateYesterday;
 
   /// No description provided for @selectBirthday.
   ///

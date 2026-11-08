@@ -118,6 +118,10 @@ class AiService {
     final likes = (chunk['likes'] as List<dynamic>?)?.join(', ') ?? '';
     final dislikes = (chunk['dislikes'] as List<dynamic>?)?.join(', ') ?? '';
     final hobbies = (chunk['hobbies'] as List<dynamic>?)?.join(', ') ?? '';
+    final importantDates =
+        (chunk['important_dates'] as List<dynamic>?)?.join(', ') ?? '';
+    final importantEvents =
+        (chunk['important_events'] as List<dynamic>?)?.join(', ') ?? '';
     final custom = chunk['custom_attributes'] as Map<String, dynamic>?;
 
     final lines = <String>[
@@ -126,6 +130,8 @@ class AiService {
       else
         '• $name',
       if (birthday != null && birthday.isNotEmpty) '  Birthday: $birthday',
+      if (importantDates.isNotEmpty) '  Important Dates: $importantDates',
+      if (importantEvents.isNotEmpty) '  Important Events: $importantEvents',
       if (likes.isNotEmpty) '  Likes: $likes',
       if (dislikes.isNotEmpty) '  Dislikes: $dislikes',
       if (hobbies.isNotEmpty) '  Hobbies: $hobbies',

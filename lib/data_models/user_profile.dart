@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../services/contact_index.dart';
 import 'contact_item.dart';
 import 'custom_field.dart';
@@ -14,6 +15,8 @@ class UserProfile {
   final List<String> likes;
   final List<String> dislikes;
   final List<String> hobbies;
+  final List<String> importantDates;
+  final List<String> importantEvents;
   final String avatarIcon;
   final bool isFavorite;
   final bool isTrainingEnabled;
@@ -35,6 +38,8 @@ class UserProfile {
     this.likes = const [],
     this.dislikes = const [],
     this.hobbies = const [],
+    this.importantDates = const [],
+    this.importantEvents = const [],
     this.avatarIcon = 'user',
     this.isFavorite = false,
     this.isTrainingEnabled = true,
@@ -86,9 +91,11 @@ class UserProfile {
       email: map['email'] as String?,
       birthday: map['birthday'] as String?,
       notesToRemember: (map['notes_to_remember'] as String?) ?? '',
-      likes: _parseCommaSeparated(map['likes'] as String?),
-      dislikes: _parseCommaSeparated(map['dislikes'] as String?),
-      hobbies: _parseCommaSeparated(map['hobbies'] as String?),
+      likes: _parseStringList(map['likes'] as String?),
+      dislikes: _parseStringList(map['dislikes'] as String?),
+      hobbies: _parseStringList(map['hobbies'] as String?),
+      importantDates: _parseStringList(map['important_dates'] as String?),
+      importantEvents: _parseStringList(map['important_events'] as String?),
       avatarIcon: (map['avatar_icon'] as String?) ?? 'user',
       isFavorite: (map['is_favorite'] as int? ?? 0) == 1,
       isTrainingEnabled: (map['is_training_enabled'] as int? ?? 1) == 1,
@@ -111,9 +118,11 @@ class UserProfile {
       'email': email?.trim(),
       'birthday': birthday,
       'notes_to_remember': notesToRemember.trim(),
-      'likes': _joinCommaSeparated(likes),
-      'dislikes': _joinCommaSeparated(dislikes),
-      'hobbies': _joinCommaSeparated(hobbies),
+      'likes': _encodeStringList(likes),
+      'dislikes': _encodeStringList(dislikes),
+      'hobbies': _encodeStringList(hobbies),
+      'important_dates': _encodeStringList(importantDates),
+      'important_events': _encodeStringList(importantEvents),
       'avatar_icon': avatarIcon,
       'is_favorite': isFavorite ? 1 : 0,
       'is_training_enabled': isTrainingEnabled ? 1 : 0,
@@ -135,6 +144,8 @@ class UserProfile {
       'likes': likes,
       'dislikes': dislikes,
       'hobbies': hobbies,
+      'important_dates': importantDates,
+      'important_events': importantEvents,
       'avatar_icon': avatarIcon,
       'is_favorite': isFavorite,
       'custom_attributes': {
@@ -158,6 +169,8 @@ class UserProfile {
     List<String>? likes,
     List<String>? dislikes,
     List<String>? hobbies,
+    List<String>? importantDates,
+    List<String>? importantEvents,
     String? avatarIcon,
     bool? isFavorite,
     bool? isTrainingEnabled,
@@ -177,6 +190,8 @@ class UserProfile {
       likes: likes ?? this.likes,
       dislikes: dislikes ?? this.dislikes,
       hobbies: hobbies ?? this.hobbies,
+      importantDates: importantDates ?? this.importantDates,
+      importantEvents: importantEvents ?? this.importantEvents,
       avatarIcon: avatarIcon ?? this.avatarIcon,
       isFavorite: isFavorite ?? this.isFavorite,
       isTrainingEnabled: isTrainingEnabled ?? this.isTrainingEnabled,
@@ -186,8 +201,22 @@ class UserProfile {
     );
   }
 
-  static List<String> _parseCommaSeparated(String? raw) {
+  static List<String> _parseStringList(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const [];
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is List) {
+          return decoded
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+        }
+      } on Object {
+        // Fallback to comma-separated below.
+      }
+    }
     return raw
         .split(',')
         .map((item) => item.trim())
@@ -195,10 +224,12 @@ class UserProfile {
         .toList();
   }
 
-  static String _joinCommaSeparated(List<String> items) {
-    return items
+  static String _encodeStringList(List<String> items) {
+    final cleaned = items
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty)
-        .join(', ');
+        .toList();
+    if (cleaned.isEmpty) return '';
+    return jsonEncode(cleaned);
   }
 }

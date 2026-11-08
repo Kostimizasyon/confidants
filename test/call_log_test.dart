@@ -1,6 +1,7 @@
 import 'package:confidants/data_models/call_entry.dart';
 import 'package:confidants/data_models/user_profile.dart';
 import 'package:confidants/frontend/dialer_page/dialer_page.dart';
+import 'package:confidants/frontend/dialer_page/util/call_log_tile.dart';
 import 'package:confidants/frontend/dialer_page/util/dial_pad.dart';
 import 'package:confidants/l10n/app_localizations.dart';
 import 'package:confidants/services/preferences_service.dart';
@@ -62,6 +63,43 @@ void main() {
       );
       final matched = missed.copyWith(matchedConfidant: confidant);
       expect(matched.displayTitle, 'Uncle Bob');
+    });
+
+    test('CallLogTile.groupByDate groups calls by calendar day in order', () {
+      final day1Morning = DateTime(2026, 10, 31, 9, 30);
+      final day1Evening = DateTime(2026, 10, 31, 20, 15);
+      final day2Noon = DateTime(2026, 10, 30, 12, 0);
+
+      final entries = [
+        CallEntry(
+          id: '1',
+          number: '+111',
+          type: CallType.incoming,
+          timestamp: day1Evening,
+          duration: const Duration(seconds: 30),
+        ),
+        CallEntry(
+          id: '2',
+          number: '+222',
+          type: CallType.outgoing,
+          timestamp: day1Morning,
+          duration: const Duration(seconds: 10),
+        ),
+        CallEntry(
+          id: '3',
+          number: '+333',
+          type: CallType.missed,
+          timestamp: day2Noon,
+          duration: Duration.zero,
+        ),
+      ];
+
+      final grouped = CallLogTile.groupByDate(entries);
+      expect(grouped.length, 2);
+      expect(grouped[0].key, DateTime(2026, 10, 31));
+      expect(grouped[0].value.length, 2);
+      expect(grouped[1].key, DateTime(2026, 10, 30));
+      expect(grouped[1].value.length, 1);
     });
   });
 

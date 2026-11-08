@@ -487,22 +487,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hintNotes => 'Key personal context, stories, and reminders...';
 
   @override
-  String get fieldLikes => 'Likes (comma-separated)';
+  String get fieldLikes => 'Likes';
 
   @override
-  String get hintLikes => 'Matcha, jazz, sci-fi books';
+  String get hintLikes => 'e.g. Matcha';
 
   @override
-  String get fieldDislikes => 'Dislikes (comma-separated)';
+  String get fieldDislikes => 'Dislikes';
 
   @override
-  String get hintDislikes => 'Crowded places, cilantro';
+  String get hintDislikes => 'e.g. Crowded places';
 
   @override
-  String get fieldHobbies => 'Hobbies & Interests (comma-separated)';
+  String get fieldHobbies => 'Hobbies & Interests';
 
   @override
-  String get hintHobbies => 'Bouldering, analog photography, chess';
+  String get hintHobbies => 'e.g. Analog photography';
+
+  @override
+  String get fieldImportantDates => 'Important Dates';
+
+  @override
+  String get hintImportantDates => 'e.g. 2026-05-14 — Anniversary';
+
+  @override
+  String get fieldImportantEvents => 'Important Events';
+
+  @override
+  String get hintImportantEvents => 'e.g. Graduated college';
+
+  @override
+  String get pickDateTooltip => 'Pick Date';
+
+  @override
+  String get callDateToday => 'Today';
+
+  @override
+  String get callDateYesterday => 'Yesterday';
 
   @override
   String get selectBirthday => 'Select Birthday';
