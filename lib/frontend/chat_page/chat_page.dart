@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data_models/chat_message.dart';
 import '../../services/ai_service.dart';
+import '../../services/ollama_service.dart';
 import '../../services/preferences_service.dart';
+import '../settings_page/settings_page.dart';
 import '../theme/app_colors.dart';
 import '../util/custom_app_bar.dart';
 import '../util/l10n_extensions.dart';
@@ -21,6 +23,7 @@ class ChatPage extends StatefulWidget {
 class _ChatPageState extends State<ChatPage> {
   final PreferencesService _prefs = PreferencesService.instance;
   final AiService _aiService = AiService.instance;
+  final OllamaService _ollama = OllamaService.instance;
   final ScrollController _scrollController = ScrollController();
 
   final List<ChatMessage> _messages = [];
@@ -30,6 +33,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    _ollama.syncInstalledModels();
     _refreshChunkCount();
   }
 
@@ -70,8 +74,6 @@ class _ChatPageState extends State<ChatPage> {
       final replyText = await _aiService.generateResponse(
         userQuery: query,
         noContextMessage: l10n.chatNoContextResponse,
-        noMatchMessage: l10n.chatNoMatchSummary,
-        formatMockResponse: l10n.chatMockPrefix,
       );
 
       if (!mounted) return;
@@ -113,6 +115,12 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -131,55 +139,75 @@ class _ChatPageState extends State<ChatPage> {
     return ValueListenableBuilder<bool>(
       valueListenable: _prefs.isAiEnabledNotifier,
       builder: (context, isAiEnabled, _) {
-        return Scaffold(
-          appBar: CustomAppBar.chat(
-            actions: [
-              if (isAiEnabled && _messages.isNotEmpty)
-                IconButton(
-                  onPressed: _clearChat,
-                  icon: const Icon(LucideIcons.trash2, size: 19),
-                  tooltip: l10n.chatClearTooltip,
-                ),
-            ],
-          ),
-          body: SafeArea(
-            top: false,
-            child: !isAiEnabled
-                ? _ChatStateView.optInRequired(
-                    onEnable: () => _prefs.setAiEnabled(true),
-                  )
-                : Column(
-                    children: [
-                      Expanded(
-                        child: _messages.isEmpty
-                            ? ValueListenableBuilder<String>(
-                                valueListenable: _prefs.selectedModelIdNotifier,
-                                builder: (context, _, _) {
-                                  return _ChatStateView.ready(
-                                    modelName: _prefs.activeAiModel.displayName,
-                                    chunkCount: _indexedChunks,
-                                  );
-                                },
-                              )
-                            : ListView.builder(
-                                controller: _scrollController,
-                                padding: const EdgeInsets.all(16),
-                                itemCount: _messages.length,
-                                itemBuilder: (context, index) {
-                                  final msg = _messages[index];
-                                  return msg.isUser
-                                      ? ChatBubble.user(chatMessage: msg)
-                                      : ChatBubble.ai(chatMessage: msg);
-                                },
-                              ),
-                      ),
-                      ChatInputBar(
-                        onSend: _handleSend,
-                        isBusy: _isGenerating,
-                      ),
+        return ValueListenableBuilder<String>(
+          valueListenable: _prefs.selectedModelIdNotifier,
+          builder: (context, selectedModelId, _) {
+            return ValueListenableBuilder<Set<String>>(
+              valueListenable: _prefs.installedModelIdsNotifier,
+              builder: (context, installedIds, _) {
+                final isModelInstalled =
+                    installedIds.contains(selectedModelId);
+
+                return Scaffold(
+                  appBar: CustomAppBar.chat(
+                    actions: [
+                      if (isAiEnabled &&
+                          isModelInstalled &&
+                          _messages.isNotEmpty)
+                        IconButton(
+                          onPressed: _clearChat,
+                          icon: const Icon(LucideIcons.trash2, size: 19),
+                          tooltip: l10n.chatClearTooltip,
+                        ),
                     ],
                   ),
-          ),
+                  body: SafeArea(
+                    top: false,
+                    child: !isAiEnabled
+                        ? _ChatStateView.optInRequired(
+                            onAction: () => _prefs.setAiEnabled(true),
+                          )
+                        : !isModelInstalled
+                            ? _ChatStateView.modelRequired(
+                                modelName: _prefs.activeAiModel.displayName,
+                                onAction: _openSettings,
+                              )
+                            : Column(
+                                children: [
+                                  Expanded(
+                                    child: _messages.isEmpty
+                                        ? _ChatStateView.ready(
+                                            modelName:
+                                                _prefs.activeAiModel.displayName,
+                                            chunkCount: _indexedChunks,
+                                          )
+                                        : ListView.builder(
+                                            controller: _scrollController,
+                                            padding: const EdgeInsets.all(16),
+                                            itemCount: _messages.length,
+                                            itemBuilder: (context, index) {
+                                              final msg = _messages[index];
+                                              return msg.isUser
+                                                  ? ChatBubble.user(
+                                                      chatMessage: msg,
+                                                    )
+                                                  : ChatBubble.ai(
+                                                      chatMessage: msg,
+                                                    );
+                                            },
+                                          ),
+                                  ),
+                                  ChatInputBar(
+                                    onSend: _handleSend,
+                                    isBusy: _isGenerating,
+                                  ),
+                                ],
+                              ),
+                  ),
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -190,13 +218,29 @@ class _ChatStateView extends StatelessWidget {
   final IconData icon;
   final L10nText titleOf;
   final L10nText subtitleOf;
-  final VoidCallback? onEnable;
+  final L10nText? actionLabelOf;
+  final IconData? actionIcon;
+  final Key? actionButtonKey;
+  final VoidCallback? onAction;
 
   const _ChatStateView.optInRequired({
-    required VoidCallback this.onEnable,
+    required VoidCallback this.onAction,
   })  : icon = LucideIcons.shieldOff,
         titleOf = _optInTitle,
-        subtitleOf = _optInSubtitle;
+        subtitleOf = _optInSubtitle,
+        actionLabelOf = _optInButtonLabel,
+        actionIcon = LucideIcons.sparkles,
+        actionButtonKey = const ValueKey('chat_opt_in_button');
+
+  _ChatStateView.modelRequired({
+    required String modelName,
+    required VoidCallback this.onAction,
+  })  : icon = LucideIcons.download,
+        titleOf = _modelRequiredTitle,
+        subtitleOf = ((l10n) => l10n.chatModelRequiredSubtitle(modelName)),
+        actionLabelOf = _installModelButtonLabel,
+        actionIcon = LucideIcons.download,
+        actionButtonKey = const ValueKey('chat_install_model_button');
 
   _ChatStateView.ready({
     required String modelName,
@@ -204,12 +248,21 @@ class _ChatStateView extends StatelessWidget {
   })  : icon = LucideIcons.botMessageSquare,
         titleOf = _readyTitle,
         subtitleOf = ((l10n) => l10n.chatEmptySubtitle(modelName, chunkCount)),
-        onEnable = null;
+        actionLabelOf = null,
+        actionIcon = null,
+        actionButtonKey = null,
+        onAction = null;
 
   static String _optInTitle(AppLocalizations l10n) =>
       l10n.chatOptInRequiredTitle;
   static String _optInSubtitle(AppLocalizations l10n) =>
       l10n.chatOptInRequiredSubtitle;
+  static String _optInButtonLabel(AppLocalizations l10n) =>
+      l10n.chatOptInButton;
+  static String _modelRequiredTitle(AppLocalizations l10n) =>
+      l10n.chatModelRequiredTitle;
+  static String _installModelButtonLabel(AppLocalizations l10n) =>
+      l10n.chatInstallModelButton;
   static String _readyTitle(AppLocalizations l10n) => l10n.chatEmptyTitle;
 
   @override
@@ -251,10 +304,11 @@ class _ChatStateView extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            if (onEnable != null) ...[
+            if (onAction != null && actionLabelOf != null) ...[
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: onEnable,
+                key: actionButtonKey,
+                onPressed: onAction,
                 style: FilledButton.styleFrom(
                   backgroundColor: btnBg,
                   foregroundColor: AppColors.surfaceLight,
@@ -263,8 +317,8 @@ class _ChatStateView extends StatelessWidget {
                     vertical: 14,
                   ),
                 ),
-                icon: const Icon(LucideIcons.sparkles, size: 17),
-                label: Text(l10n.chatOptInButton),
+                icon: Icon(actionIcon ?? LucideIcons.sparkles, size: 17),
+                label: Text(actionLabelOf!(l10n)),
               ),
             ],
           ],

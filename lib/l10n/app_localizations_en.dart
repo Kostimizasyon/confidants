@@ -667,9 +667,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiModelInstallFailedToast => 'Model download failed!';
 
   @override
+  String aiModelInstallFailedWithReasonToast(String reason) {
+    return 'Model download failed: $reason';
+  }
+
+  @override
   String get aiModelDeletedToast => 'Model deleted!';
 
   @override
   String get aiModelAlreadyInstalledToast =>
       'Model already installed — switched active model!';
+
+  @override
+  String get chatModelRequiredTitle => 'No AI Model Installed';
+
+  @override
+  String chatModelRequiredSubtitle(String modelName) {
+    return 'Please install $modelName in Settings before chatting with your local AI agent.';
+  }
+
+  @override
+  String get chatInstallModelButton => 'Install Model in Settings';
 }

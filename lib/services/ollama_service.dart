@@ -31,10 +31,17 @@ class OllamaService {
 
   bool? _wifiOverrideForTest;
   bool _simulateInstallForTest = false;
+  String? _simulatedInstallFailureForTest;
   Directory? _modelsDirOverrideForTest;
+  String? _downloadUrlOverrideForTest;
+  String? _lastInstallError;
 
   LlamaEngine? _engine;
   String? _loadedModelId;
+
+  /// Human-readable reason why the most recent [installModel] call failed, or
+  /// `null` if the last install succeeded.
+  String? get lastInstallError => _lastInstallError;
 
   /// Allows overriding Wi-Fi detection in widget/unit tests.
   void setWifiOverrideForTesting(bool? isWifi) {
@@ -48,9 +55,19 @@ class OllamaService {
     _simulateInstallForTest = simulate;
   }
 
+  /// Simulates an installation failure with a specific [reason] in widget tests.
+  void setSimulatedInstallFailureForTesting(String? reason) {
+    _simulatedInstallFailureForTest = reason;
+  }
+
   /// Overrides the local directory where `.gguf` models are stored during tests.
   void setModelsDirectoryForTesting(Directory? dir) {
     _modelsDirOverrideForTest = dir;
+  }
+
+  /// Overrides the model download URL during tests.
+  void setDownloadUrlOverrideForTesting(String? url) {
+    _downloadUrlOverrideForTest = url;
   }
 
   /// Returns the local directory where downloaded `.gguf` model files live.
@@ -173,6 +190,21 @@ class OllamaService {
   /// `downloadUrl` onto device storage (or via Ollama `/api/pull` if a local
   /// daemon is used) and updates [PreferencesService].
   Future<bool> installModel(String modelId) async {
+    _lastInstallError = null;
+
+    if (_simulatedInstallFailureForTest != null) {
+      installingModelIdNotifier.value = modelId;
+      installProgressNotifier.value = 0.15;
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        _lastInstallError = _simulatedInstallFailureForTest;
+        return false;
+      } finally {
+        installingModelIdNotifier.value = null;
+        installProgressNotifier.value = null;
+      }
+    }
+
     if (_simulateInstallForTest) {
       if (_prefs.isModelInstalled(modelId)) return true;
       installingModelIdNotifier.value = modelId;
@@ -194,18 +226,20 @@ class OllamaService {
     }
 
     final config = AiModelConfig.resolve(selectedId: modelId);
+    final effectiveUrl = _downloadUrlOverrideForTest ?? config.downloadUrl;
     installingModelIdNotifier.value = modelId;
     installProgressNotifier.value = 0.01;
 
     try {
-      // Primary: Download the actual .gguf file from config.downloadUrl
+      // Primary: Download the actual .gguf file from effectiveUrl
       final targetFile = await getModelFile(modelId);
       final downloaded = await _downloadGgufFromUrl(
-        url: config.downloadUrl,
+        url: effectiveUrl,
         targetFile: targetFile,
       );
 
       if (downloaded) {
+        _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
         return true;
       }
@@ -213,17 +247,39 @@ class OllamaService {
       // Secondary fallback: if user is running a local Ollama daemon without direct HF access
       final pulledFromOllama = await _tryPullFromOllama(config.ollamaTag);
       if (pulledFromOllama) {
+        _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
         return true;
       }
 
+      _lastInstallError ??= 'Could not download ${config.defaultFileName}';
       return false;
-    } on Object {
+    } on Object catch (e) {
+      _lastInstallError ??= _formatInstallError(e);
       return false;
     } finally {
       installingModelIdNotifier.value = null;
       installProgressNotifier.value = null;
     }
+  }
+
+  String _formatInstallError(Object error) {
+    if (error is SocketException) {
+      return 'Network error (${error.message})';
+    }
+    if (error is HandshakeException || error is TlsException) {
+      return 'TLS/SSL connection failed (${error.toString()})';
+    }
+    if (error is TimeoutException) {
+      return 'Connection timed out while downloading model';
+    }
+    if (error is FileSystemException) {
+      return 'Storage error (${error.message})';
+    }
+    if (error is HttpException) {
+      return 'HTTP error (${error.message})';
+    }
+    return error.toString();
   }
 
   /// Streams the `.gguf` binary from [url] (following HuggingFace CDN redirects)
@@ -235,7 +291,7 @@ class OllamaService {
     final partFile = File('${targetFile.path}.part');
     IOSink? sink;
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 20);
+      ..connectionTimeout = const Duration(seconds: 25);
 
     try {
       if (await partFile.exists()) {
@@ -263,6 +319,8 @@ class OllamaService {
               candidate.headers.value(HttpHeaders.locationHeader);
           await candidate.drain<void>();
           if (location == null || location.isEmpty) {
+            _lastInstallError =
+                'Redirect from ${currentUri.host} missing Location header';
             return false;
           }
           currentUri = currentUri.resolve(location);
@@ -273,7 +331,15 @@ class OllamaService {
         break;
       }
 
-      if (response == null || response.statusCode != HttpStatus.ok) {
+      if (response == null) {
+        _lastInstallError = 'Too many redirects from ${currentUri.host}';
+        return false;
+      }
+
+      if (response.statusCode != HttpStatus.ok) {
+        _lastInstallError =
+            'Server ${currentUri.host} returned HTTP ${response.statusCode}';
+        await response.drain<void>();
         return false;
       }
 
@@ -299,6 +365,15 @@ class OllamaService {
       sink = null;
 
       if (receivedBytes < 1024) {
+        _lastInstallError =
+            'Downloaded file was too small ($receivedBytes bytes)';
+        if (await partFile.exists()) await partFile.delete();
+        return false;
+      }
+
+      if (totalBytes > 0 && receivedBytes < totalBytes) {
+        _lastInstallError =
+            'Download interrupted ($receivedBytes of $totalBytes bytes)';
         if (await partFile.exists()) await partFile.delete();
         return false;
       }
@@ -309,7 +384,8 @@ class OllamaService {
       await partFile.rename(targetFile.path);
       installProgressNotifier.value = 1.0;
       return true;
-    } on Object {
+    } on Object catch (e) {
+      _lastInstallError = _formatInstallError(e);
       try {
         await sink?.close();
       } on Object {

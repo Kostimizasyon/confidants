@@ -1205,7 +1205,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiModelInstallingLabel.
   ///
   /// In en, this message translates to:
-  /// **'Installing via Ollama... {percent}%'**
+  /// **'Downloading model... {percent}%'**
   String aiModelInstallingLabel(int percent);
 
   /// No description provided for @wifiWarningTitle.
@@ -1262,6 +1262,12 @@ abstract class AppLocalizations {
   /// **'Model download failed!'**
   String get aiModelInstallFailedToast;
 
+  /// No description provided for @aiModelInstallFailedWithReasonToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model download failed: {reason}'**
+  String aiModelInstallFailedWithReasonToast(String reason);
+
   /// No description provided for @aiModelDeletedToast.
   ///
   /// In en, this message translates to:
@@ -1273,6 +1279,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model already installed — switched active model!'**
   String get aiModelAlreadyInstalledToast;
+
+  /// No description provided for @chatModelRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No AI Model Installed'**
+  String get chatModelRequiredTitle;
+
+  /// No description provided for @chatModelRequiredSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please install {modelName} in Settings before chatting with your local AI agent.'**
+  String chatModelRequiredSubtitle(String modelName);
+
+  /// No description provided for @chatInstallModelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Model in Settings'**
+  String get chatInstallModelButton;
 }
 
 class _AppLocalizationsDelegate

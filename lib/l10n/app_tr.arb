@@ -271,6 +271,20 @@
   "deleteOldModelButton": "Eski Modeli Sil",
   "aiModelInstalledToast": "Model yüklendi!",
   "aiModelInstallFailedToast": "Model indirilemedi!",
+  "aiModelInstallFailedWithReasonToast": "Model indirilemedi: {reason}",
+  "@aiModelInstallFailedWithReasonToast": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  },
   "aiModelDeletedToast": "Model silindi!",
-  "aiModelAlreadyInstalledToast": "Model zaten yüklü — aktif model değiştirildi!"
+  "aiModelAlreadyInstalledToast": "Model zaten yüklü — aktif model değiştirildi!",
+  "chatModelRequiredTitle": "Yüklü Yapay Zeka Modeli Yok",
+  "chatModelRequiredSubtitle": "Yerel yapay zeka asistanınızla sohbet etmeden önce lütfen Ayarlar'dan {modelName} modelini yükleyin.",
+  "@chatModelRequiredSubtitle": {
+    "placeholders": {
+      "modelName": { "type": "String" }
+    }
+  },
+  "chatInstallModelButton": "Ayarlar'da Model Yükle"
 }

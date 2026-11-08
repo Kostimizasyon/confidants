@@ -144,9 +144,12 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: LucideIcons.download,
       );
     } else {
+      final reason = _ollama.lastInstallError;
       ProteinBar.fail(
         context,
-        l10n.aiModelInstallFailedToast,
+        (reason != null && reason.isNotEmpty)
+            ? l10n.aiModelInstallFailedWithReasonToast(reason)
+            : l10n.aiModelInstallFailedToast,
       );
     }
   }

@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'package:confidants/data_models/ai_model_config.dart';
+import 'package:confidants/frontend/chat_page/chat_page.dart';
+import 'package:confidants/frontend/chat_page/util/chat_input_bar.dart';
 import 'package:confidants/frontend/settings_page/settings_page.dart';
 import 'package:confidants/frontend/util/proteinbar.dart';
 import 'package:confidants/l10n/app_localizations.dart';
+import 'package:confidants/services/ai_service.dart';
 import 'package:confidants/services/ai_tools_service.dart';
 import 'package:confidants/services/ollama_service.dart';
 import 'package:confidants/services/preferences_service.dart';
@@ -39,13 +42,16 @@ void main() {
     await PreferencesService.instance.setInstalledModels(<String>{});
     OllamaService.instance.setWifiOverrideForTesting(null);
     OllamaService.instance.setSimulateInstallForTesting(true);
+    OllamaService.instance.setSimulatedInstallFailureForTesting(null);
     OllamaService.instance.setModelsDirectoryForTesting(null);
   });
 
   tearDown(() {
     OllamaService.instance.setWifiOverrideForTesting(null);
     OllamaService.instance.setSimulateInstallForTesting(false);
+    OllamaService.instance.setSimulatedInstallFailureForTesting(null);
     OllamaService.instance.setModelsDirectoryForTesting(null);
+    OllamaService.instance.setDownloadUrlOverrideForTesting(null);
   });
 
   group('Ollama model install, Wi-Fi warning, swap & delete tests', () {
@@ -236,5 +242,82 @@ void main() {
         }
       }
     });
+
+    testWidgets(
+      'explains why download failed in ProteinBar when download fails',
+      (WidgetTester tester) async {
+        OllamaService.instance.setWifiOverrideForTesting(true);
+        OllamaService.instance.setSimulatedInstallFailureForTesting(
+          'Server huggingface.co returned HTTP 503',
+        );
+
+        await tester.pumpWidget(_buildSettingsTestApp());
+        await tester.pumpAndSettle();
+
+        final installBtn = find.byKey(const ValueKey('install_model_button'));
+        await tester.ensureVisible(installBtn);
+        await tester.tap(installBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          OllamaService.instance.lastInstallError,
+          'Server huggingface.co returned HTTP 503',
+        );
+        expect(
+          find.text(
+            'Model download failed: Server huggingface.co returned HTTP 503',
+          ),
+          findsOneWidget,
+        );
+        ProteinBar.dismiss();
+      },
+    );
+
+    testWidgets(
+      'ChatPage blocks user when no model is installed and rejects non-model chat',
+      (WidgetTester tester) async {
+        await PreferencesService.instance.setInstalledModels(<String>{});
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Chatbot shows block urging user to install a model and hides ChatInputBar
+        expect(find.text('No AI Model Installed'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('chat_install_model_button')),
+          findsOneWidget,
+        );
+        expect(find.byType(ChatInputBar), findsNothing);
+
+        // Non-model chat is completely rejected by AiService
+        expect(
+          () => AiService.instance.generateResponse(
+            userQuery: 'Hello',
+            noContextMessage: 'No context',
+          ),
+          throwsStateError,
+        );
+
+        // Once the active model is installed, ChatInputBar becomes available
+        await PreferencesService.instance.markModelInstalled(
+          AiModelConfig.idQwen25HalfB,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('No AI Model Installed'), findsNothing);
+        expect(find.byType(ChatInputBar), findsOneWidget);
+      },
+    );
   });
 }

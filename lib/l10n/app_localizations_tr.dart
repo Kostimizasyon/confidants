@@ -669,9 +669,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get aiModelInstallFailedToast => 'Model indirilemedi!';
 
   @override
+  String aiModelInstallFailedWithReasonToast(String reason) {
+    return 'Model indirilemedi: $reason';
+  }
+
+  @override
   String get aiModelDeletedToast => 'Model silindi!';
 
   @override
   String get aiModelAlreadyInstalledToast =>
       'Model zaten yüklü — aktif model değiştirildi!';
+
+  @override
+  String get chatModelRequiredTitle => 'Yüklü Yapay Zeka Modeli Yok';
+
+  @override
+  String chatModelRequiredSubtitle(String modelName) {
+    return 'Yerel yapay zeka asistanınızla sohbet etmeden önce lütfen Ayarlar\'dan $modelName modelini yükleyin.';
+  }
+
+  @override
+  String get chatInstallModelButton => 'Ayarlar\'da Model Yükle';
 }

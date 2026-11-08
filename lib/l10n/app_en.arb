@@ -273,6 +273,20 @@
   "deleteOldModelButton": "Delete Old Model",
   "aiModelInstalledToast": "Model installed!",
   "aiModelInstallFailedToast": "Model download failed!",
+  "aiModelInstallFailedWithReasonToast": "Model download failed: {reason}",
+  "@aiModelInstallFailedWithReasonToast": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  },
   "aiModelDeletedToast": "Model deleted!",
-  "aiModelAlreadyInstalledToast": "Model already installed — switched active model!"
+  "aiModelAlreadyInstalledToast": "Model already installed — switched active model!",
+  "chatModelRequiredTitle": "No AI Model Installed",
+  "chatModelRequiredSubtitle": "Please install {modelName} in Settings before chatting with your local AI agent.",
+  "@chatModelRequiredSubtitle": {
+    "placeholders": {
+      "modelName": { "type": "String" }
+    }
+  },
+  "chatInstallModelButton": "Install Model in Settings"
 }
