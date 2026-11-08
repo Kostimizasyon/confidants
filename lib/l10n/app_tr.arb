@@ -257,8 +257,18 @@
       "percent": { "type": "int" }
     }
   },
+  "aiModelDownloadingDetailedLabel": "İndiriliyor... %{percent} ({downloadedMb} / {totalMb})",
+  "@aiModelDownloadingDetailedLabel": {
+    "placeholders": {
+      "percent": { "type": "int" },
+      "downloadedMb": { "type": "String" },
+      "totalMb": { "type": "String" }
+    }
+  },
+  "aiModelCancelDownloadButton": "İptal",
+  "aiModelDownloadCancelledToast": "Model indirme işlemi iptal edildi.",
   "wifiWarningTitle": "Wi-Fi Bağlantısı Yok",
-  "wifiWarningBody": "Wi-Fi ağına bağlı değilsiniz. Bir yapay zeka modelini indirmek yüksek miktarda mobil veri tüketebilir. Devam etmek istiyor musunuz?",
+  "wifiWarningBody": "Şu anda mobil veri kullanıyorsunuz. Bu yapay zeka modelini indirmek yüksek miktarda veri harcayabilir. Devam etmek istiyor musunuz?",
   "wifiWarningConfirm": "Yine de İndir",
   "swapModelDeleteOldTitle": "Önceki Model Silinsin mi?",
   "swapModelDeleteOldBody": "Depolama alanı açmak için {oldModel} modelini silmek ister misiniz?",

@@ -1,7 +1,12 @@
 package com.tozaring.confidants
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import android.provider.CallLog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -11,8 +16,11 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private val callLogChannel = "com.tozaring.confidants/call_log"
+    private val downloadChannel = "com.tozaring.confidants/download_service"
     private val permissionRequestCode = 4401
+    private val notificationPermissionRequestCode = 4402
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -50,6 +58,83 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, downloadChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isConnectedToWifi" -> {
+                    result.success(checkIsOnWifiOrEthernet())
+                }
+                "requestDownloadPermissions" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            result.success(true)
+                        } else {
+                            pendingNotificationPermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                notificationPermissionRequestCode
+                            )
+                        }
+                    } else {
+                        result.success(true)
+                    }
+                }
+                "startOrUpdateDownload" -> {
+                    val title = call.argument<String>("title") ?: "Downloading AI Model"
+                    val body = call.argument<String>("body") ?: ""
+                    val progress = call.argument<Int>("progress") ?: 0
+                    try {
+                        val intent = Intent(this, ModelDownloadForegroundService::class.java).apply {
+                            action = ModelDownloadForegroundService.ACTION_START_OR_UPDATE
+                            putExtra(ModelDownloadForegroundService.EXTRA_TITLE, title)
+                            putExtra(ModelDownloadForegroundService.EXTRA_BODY, body)
+                            putExtra(ModelDownloadForegroundService.EXTRA_PROGRESS, progress)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(intent)
+                        } else {
+                            startService(intent)
+                        }
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                "stopDownload" -> {
+                    val completedTitle = call.argument<String>("completedTitle")
+                    val completedBody = call.argument<String>("completedBody")
+                    try {
+                        val intent = Intent(this, ModelDownloadForegroundService::class.java).apply {
+                            action = ModelDownloadForegroundService.ACTION_STOP
+                            putExtra(ModelDownloadForegroundService.EXTRA_COMPLETED_TITLE, completedTitle)
+                            putExtra(ModelDownloadForegroundService.EXTRA_COMPLETED_BODY, completedBody)
+                        }
+                        startService(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun checkIsOnWifiOrEthernet(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val activeNetwork = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -62,6 +147,10 @@ class MainActivity : FlutterFragmentActivity() {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
+        } else if (requestCode == notificationPermissionRequestCode) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationPermissionResult?.success(granted)
+            pendingNotificationPermissionResult = null
         }
     }
 

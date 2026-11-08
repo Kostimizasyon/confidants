@@ -637,11 +637,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiModelDownloadingDetailedLabel(
+    int percent,
+    String downloadedMb,
+    String totalMb,
+  ) {
+    return 'Downloading... $percent% ($downloadedMb / $totalMb)';
+  }
+
+  @override
+  String get aiModelCancelDownloadButton => 'Cancel';
+
+  @override
+  String get aiModelDownloadCancelledToast => 'Model download cancelled.';
+
+  @override
   String get wifiWarningTitle => 'Not Connected to Wi-Fi';
 
   @override
   String get wifiWarningBody =>
-      'You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?';
+      'You\'re currently on mobile data. Downloading this AI model may use a large amount of data. Would you like to continue?';
 
   @override
   String get wifiWarningConfirm => 'Download Anyway';

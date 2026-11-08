@@ -1208,6 +1208,28 @@ abstract class AppLocalizations {
   /// **'Downloading model... {percent}%'**
   String aiModelInstallingLabel(int percent);
 
+  /// No description provided for @aiModelDownloadingDetailedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading... {percent}% ({downloadedMb} / {totalMb})'**
+  String aiModelDownloadingDetailedLabel(
+    int percent,
+    String downloadedMb,
+    String totalMb,
+  );
+
+  /// No description provided for @aiModelCancelDownloadButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get aiModelCancelDownloadButton;
+
+  /// No description provided for @aiModelDownloadCancelledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model download cancelled.'**
+  String get aiModelDownloadCancelledToast;
+
   /// No description provided for @wifiWarningTitle.
   ///
   /// In en, this message translates to:

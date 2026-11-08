@@ -42,6 +42,7 @@ void main() {
     await PreferencesService.instance.setInstalledModels(<String>{});
     OllamaService.instance.setWifiOverrideForTesting(null);
     OllamaService.instance.setSimulateInstallForTesting(true);
+    OllamaService.instance.setSimulateHoldInstallForTesting(false);
     OllamaService.instance.setSimulatedInstallFailureForTesting(null);
     OllamaService.instance.setModelsDirectoryForTesting(null);
   });
@@ -49,6 +50,7 @@ void main() {
   tearDown(() {
     OllamaService.instance.setWifiOverrideForTesting(null);
     OllamaService.instance.setSimulateInstallForTesting(false);
+    OllamaService.instance.setSimulateHoldInstallForTesting(false);
     OllamaService.instance.setSimulatedInstallFailureForTesting(null);
     OllamaService.instance.setModelsDirectoryForTesting(null);
     OllamaService.instance.setDownloadUrlOverrideForTesting(null);
@@ -317,6 +319,43 @@ void main() {
 
         expect(find.text('No AI Model Installed'), findsNothing);
         expect(find.byType(ChatInputBar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'displays x / X MB progress and allows user to cancel download while installing',
+      (WidgetTester tester) async {
+        OllamaService.instance.setWifiOverrideForTesting(true);
+        OllamaService.instance.setSimulateHoldInstallForTesting(true);
+
+        await tester.pumpWidget(_buildSettingsTestApp());
+        await tester.pumpAndSettle();
+
+        final installBtn = find.byKey(const ValueKey('install_model_button'));
+        await tester.ensureVisible(installBtn);
+        await tester.tap(installBtn);
+        await tester.pump();
+
+        // Shows detailed x / X MB progress and Cancel button
+        expect(
+          find.textContaining('221.0 MB / 491.0 MB'),
+          findsOneWidget,
+        );
+        final cancelBtn = find.byKey(const ValueKey('cancel_download_button'));
+        expect(cancelBtn, findsOneWidget);
+
+        await tester.tap(cancelBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Model download cancelled.'), findsOneWidget);
+        expect(
+          PreferencesService.instance.isModelInstalled(
+            AiModelConfig.idQwen25HalfB,
+          ),
+          isFalse,
+        );
+        expect(find.byKey(const ValueKey('install_model_button')), findsOneWidget);
+        ProteinBar.dismiss();
       },
     );
   });

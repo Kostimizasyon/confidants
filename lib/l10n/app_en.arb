@@ -259,8 +259,18 @@
       "percent": { "type": "int" }
     }
   },
+  "aiModelDownloadingDetailedLabel": "Downloading... {percent}% ({downloadedMb} / {totalMb})",
+  "@aiModelDownloadingDetailedLabel": {
+    "placeholders": {
+      "percent": { "type": "int" },
+      "downloadedMb": { "type": "String" },
+      "totalMb": { "type": "String" }
+    }
+  },
+  "aiModelCancelDownloadButton": "Cancel",
+  "aiModelDownloadCancelledToast": "Model download cancelled.",
   "wifiWarningTitle": "Not Connected to Wi-Fi",
-  "wifiWarningBody": "You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?",
+  "wifiWarningBody": "You're currently on mobile data. Downloading this AI model may use a large amount of data. Would you like to continue?",
   "wifiWarningConfirm": "Download Anyway",
   "swapModelDeleteOldTitle": "Delete Previous Model?",
   "swapModelDeleteOldBody": "Would you like to delete {oldModel} to free up storage space?",

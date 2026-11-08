@@ -87,32 +87,100 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return false;
 
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final secondaryColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final cardSurface =
+        isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
+    final borderColor =
+        isDark ? AppColors.borderDark : AppColors.borderLight;
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(LucideIcons.wifiOff, color: AppColors.error, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(l10n.wifiWarningTitle)),
-          ],
+      builder: (dialogContext) => Dialog(
+        backgroundColor: cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: borderColor),
         ),
-        content: Text(l10n.wifiWarningBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancelButton),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  LucideIcons.wifiOff,
+                  color: AppColors.error,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.wifiWarningTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.wifiWarningBody,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: secondaryColor,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: Text(l10n.cancelButton),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      key: const ValueKey('wifi_warning_confirm_button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.error,
+                        foregroundColor: AppColors.textPrimaryDark,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: Text(
+                        l10n.wifiWarningConfirm,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          FilledButton(
-            key: const ValueKey('wifi_warning_confirm_button'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: AppColors.textPrimaryDark,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.wifiWarningConfirm),
-          ),
-        ],
+        ),
       ),
     );
     return confirmed ?? false;
@@ -142,6 +210,12 @@ class _SettingsPageState extends State<SettingsPage> {
         context,
         l10n.aiModelInstalledToast,
         icon: LucideIcons.download,
+      );
+    } else if (_ollama.wasLastInstallCancelled) {
+      ProteinBar(
+        context,
+        l10n.aiModelDownloadCancelledToast,
+        icon: LucideIcons.x,
       );
     } else {
       final reason = _ollama.lastInstallError;
@@ -305,21 +379,43 @@ class _SettingsPageState extends State<SettingsPage> {
                                   valueListenable:
                                       _ollama.installProgressNotifier,
                                   builder: (context, progress, _) {
-                                    final isInstalled =
-                                        installedIds.contains(selectedId);
-                                    final isInstalling =
-                                        installingId == selectedId;
-                                    return ModelSelectorCard(
-                                      selectedModelId: selectedId,
-                                      onModelChanged:
-                                          _handleModelDropdownChanged,
-                                      isInstalled: isInstalled,
-                                      isInstalling: isInstalling,
-                                      installProgress: progress,
-                                      onInstall: () =>
-                                          _handleInstallModel(selectedId),
-                                      onDelete: () =>
-                                          _handleDeleteModel(selectedId),
+                                    return ValueListenableBuilder<int>(
+                                      valueListenable:
+                                          _ollama.downloadedBytesNotifier,
+                                      builder: (context, downloadedBytes, _) {
+                                        return ValueListenableBuilder<int>(
+                                          valueListenable:
+                                              _ollama.totalBytesNotifier,
+                                          builder: (context, totalBytes, _) {
+                                            final isInstalled =
+                                                installedIds.contains(
+                                                  selectedId,
+                                                );
+                                            final isInstalling =
+                                                installingId == selectedId;
+                                            return ModelSelectorCard(
+                                              selectedModelId: selectedId,
+                                              onModelChanged:
+                                                  _handleModelDropdownChanged,
+                                              isInstalled: isInstalled,
+                                              isInstalling: isInstalling,
+                                              installProgress: progress,
+                                              downloadedBytes: downloadedBytes,
+                                              totalBytes: totalBytes,
+                                              onInstall: () =>
+                                                  _handleInstallModel(
+                                                    selectedId,
+                                                  ),
+                                              onDelete: () =>
+                                                  _handleDeleteModel(
+                                                    selectedId,
+                                                  ),
+                                              onCancelDownload:
+                                                  _ollama.cancelDownload,
+                                            );
+                                          },
+                                        );
+                                      },
                                     );
                                   },
                                 );

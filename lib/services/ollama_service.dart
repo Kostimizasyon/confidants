@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -19,6 +20,9 @@ class OllamaService {
 
   static final OllamaService instance = OllamaService._();
 
+  static const MethodChannel _downloadChannel =
+      MethodChannel('com.tozaring.confidants/download_service');
+
   final PreferencesService _prefs = PreferencesService.instance;
 
   /// Currently installing model ID, or `null` if idle.
@@ -29,12 +33,23 @@ class OllamaService {
   final ValueNotifier<double?> installProgressNotifier =
       ValueNotifier<double?>(null);
 
+  /// Bytes downloaded so far for the active model installation.
+  final ValueNotifier<int> downloadedBytesNotifier = ValueNotifier<int>(0);
+
+  /// Total bytes expected for the active model installation (`0` if unknown).
+  final ValueNotifier<int> totalBytesNotifier = ValueNotifier<int>(0);
+
   bool? _wifiOverrideForTest;
   bool _simulateInstallForTest = false;
+  bool _simulateHoldInstallForTest = false;
+  Completer<void>? _simulatedHoldCompleter;
   String? _simulatedInstallFailureForTest;
   Directory? _modelsDirOverrideForTest;
   String? _downloadUrlOverrideForTest;
   String? _lastInstallError;
+  bool _wasCancelled = false;
+  bool _cancelRequested = false;
+  HttpClient? _activeDownloadClient;
 
   LlamaEngine? _engine;
   String? _loadedModelId;
@@ -42,6 +57,20 @@ class OllamaService {
   /// Human-readable reason why the most recent [installModel] call failed, or
   /// `null` if the last install succeeded.
   String? get lastInstallError => _lastInstallError;
+
+  /// Whether the most recent [installModel] call was cancelled by the user.
+  bool get wasLastInstallCancelled => _wasCancelled;
+
+  /// Formats a byte count into a human-readable string (e.g. `154.2 MB`).
+  static String formatBytes(int bytes) {
+    if (bytes <= 0) return '0.0 MB';
+    final mb = bytes / (1024 * 1024);
+    if (mb >= 1024) {
+      final gb = mb / 1024;
+      return '${gb.toStringAsFixed(2)} GB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
+  }
 
   /// Allows overriding Wi-Fi detection in widget/unit tests.
   void setWifiOverrideForTesting(bool? isWifi) {
@@ -53,6 +82,12 @@ class OllamaService {
   /// from `AiModelConfig.downloadUrl`.
   void setSimulateInstallForTesting(bool simulate) {
     _simulateInstallForTest = simulate;
+  }
+
+  /// Holds a simulated install in progress until [cancelDownload] is called,
+  /// allowing widget tests to verify live `x / X` MB progress and cancellation.
+  void setSimulateHoldInstallForTesting(bool hold) {
+    _simulateHoldInstallForTest = hold;
   }
 
   /// Simulates an installation failure with a specific [reason] in widget tests.
@@ -68,6 +103,23 @@ class OllamaService {
   /// Overrides the model download URL during tests.
   void setDownloadUrlOverrideForTesting(String? url) {
     _downloadUrlOverrideForTest = url;
+  }
+
+  /// Cancels the currently running model download, if any.
+  Future<void> cancelDownload() async {
+    _cancelRequested = true;
+    _wasCancelled = true;
+    try {
+      _activeDownloadClient?.close(force: true);
+      _activeDownloadClient = null;
+    } on Object {
+      // Ignore client abort exception
+    }
+    if (_simulatedHoldCompleter != null &&
+        !_simulatedHoldCompleter!.isCompleted) {
+      _simulatedHoldCompleter!.complete();
+    }
+    await _stopNativeDownloadNotification();
   }
 
   /// Returns the local directory where downloaded `.gguf` model files live.
@@ -110,6 +162,15 @@ class OllamaService {
   /// uncertain so the user can be warned about not using Wi-Fi.
   Future<bool> isConnectedToWifi() async {
     if (_wifiOverrideForTest != null) return _wifiOverrideForTest!;
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final nativeWifi =
+            await _downloadChannel.invokeMethod<bool>('isConnectedToWifi');
+        if (nativeWifi != null) return nativeWifi;
+      } on Object {
+        // Fall through to NetworkInterface inspection
+      }
+    }
     try {
       final interfaces = await NetworkInterface.list(
         includeLoopback: false,
@@ -119,6 +180,7 @@ class OllamaService {
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
         if (name.contains('wlan') ||
+            name.contains('swlan') ||
             name.contains('wi-fi') ||
             name.contains('wifi') ||
             name.contains('en0') ||
@@ -129,6 +191,62 @@ class OllamaService {
       return false;
     } on Object {
       return false;
+    }
+  }
+
+  Future<void> _requestNativeDownloadPermissions() async {
+    if (_simulateInstallForTest ||
+        _simulatedInstallFailureForTest != null ||
+        kIsWeb ||
+        !Platform.isAndroid) {
+      return;
+    }
+    try {
+      await _downloadChannel.invokeMethod<bool>('requestDownloadPermissions');
+    } on Object {
+      // Ignore if channel is unavailable
+    }
+  }
+
+  Future<void> _updateNativeDownloadNotification({
+    required String title,
+    required String body,
+    required int progress,
+  }) async {
+    if (_simulateInstallForTest ||
+        _simulatedInstallFailureForTest != null ||
+        kIsWeb ||
+        !Platform.isAndroid) {
+      return;
+    }
+    try {
+      await _downloadChannel.invokeMethod<bool>('startOrUpdateDownload', {
+        'title': title,
+        'body': body,
+        'progress': progress,
+      });
+    } on Object {
+      // Ignore notification error
+    }
+  }
+
+  Future<void> _stopNativeDownloadNotification({
+    String? completedTitle,
+    String? completedBody,
+  }) async {
+    if (_simulateInstallForTest ||
+        _simulatedInstallFailureForTest != null ||
+        kIsWeb ||
+        !Platform.isAndroid) {
+      return;
+    }
+    try {
+      await _downloadChannel.invokeMethod<bool>('stopDownload', {
+        'completedTitle': completedTitle,
+        'completedBody': completedBody,
+      });
+    } on Object {
+      // Ignore notification stop error
     }
   }
 
@@ -191,6 +309,10 @@ class OllamaService {
   /// daemon is used) and updates [PreferencesService].
   Future<bool> installModel(String modelId) async {
     _lastInstallError = null;
+    _wasCancelled = false;
+    _cancelRequested = false;
+    downloadedBytesNotifier.value = 0;
+    totalBytesNotifier.value = 0;
 
     if (_simulatedInstallFailureForTest != null) {
       installingModelIdNotifier.value = modelId;
@@ -202,21 +324,37 @@ class OllamaService {
       } finally {
         installingModelIdNotifier.value = null;
         installProgressNotifier.value = null;
+        downloadedBytesNotifier.value = 0;
+        totalBytesNotifier.value = 0;
       }
     }
 
     if (_simulateInstallForTest) {
       if (_prefs.isModelInstalled(modelId)) return true;
       installingModelIdNotifier.value = modelId;
-      installProgressNotifier.value = 0.25;
+      installProgressNotifier.value = 0.45;
+      downloadedBytesNotifier.value = 221 * 1024 * 1024;
+      totalBytesNotifier.value = 491 * 1024 * 1024;
       try {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
+        if (_simulateHoldInstallForTest) {
+          _simulatedHoldCompleter = Completer<void>();
+          await _simulatedHoldCompleter!.future;
+          if (_cancelRequested) {
+            _wasCancelled = true;
+            return false;
+          }
+        } else {
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }
         installProgressNotifier.value = 1.0;
         await _prefs.markModelInstalled(modelId);
         return true;
       } finally {
+        _simulatedHoldCompleter = null;
         installingModelIdNotifier.value = null;
         installProgressNotifier.value = null;
+        downloadedBytesNotifier.value = 0;
+        totalBytesNotifier.value = 0;
       }
     }
 
@@ -230,17 +368,35 @@ class OllamaService {
     installingModelIdNotifier.value = modelId;
     installProgressNotifier.value = 0.01;
 
+    await _requestNativeDownloadPermissions();
+    await _updateNativeDownloadNotification(
+      title: config.displayName,
+      body: '0% • 0.0 MB',
+      progress: 0,
+    );
+
     try {
       // Primary: Download the actual .gguf file from effectiveUrl
       final targetFile = await getModelFile(modelId);
       final downloaded = await _downloadGgufFromUrl(
+        config: config,
         url: effectiveUrl,
         targetFile: targetFile,
       );
 
+      if (_cancelRequested) {
+        _wasCancelled = true;
+        await _stopNativeDownloadNotification();
+        return false;
+      }
+
       if (downloaded) {
         _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
+        await _stopNativeDownloadNotification(
+          completedTitle: config.displayName,
+          completedBody: '100% • ${config.defaultFileName}',
+        );
         return true;
       }
 
@@ -249,17 +405,29 @@ class OllamaService {
       if (pulledFromOllama) {
         _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
+        await _stopNativeDownloadNotification(
+          completedTitle: config.displayName,
+          completedBody: '100% • ${config.ollamaTag}',
+        );
         return true;
       }
 
+      await _stopNativeDownloadNotification();
       _lastInstallError ??= 'Could not download ${config.defaultFileName}';
       return false;
     } on Object catch (e) {
+      await _stopNativeDownloadNotification();
+      if (_cancelRequested) {
+        _wasCancelled = true;
+        return false;
+      }
       _lastInstallError ??= _formatInstallError(e);
       return false;
     } finally {
       installingModelIdNotifier.value = null;
       installProgressNotifier.value = null;
+      downloadedBytesNotifier.value = 0;
+      totalBytesNotifier.value = 0;
     }
   }
 
@@ -285,6 +453,7 @@ class OllamaService {
   /// Streams the `.gguf` binary from [url] (following HuggingFace CDN redirects)
   /// into `[targetFile].part` and atomically renames it to [targetFile].
   Future<bool> _downloadGgufFromUrl({
+    required AiModelConfig config,
     required String url,
     required File targetFile,
   }) async {
@@ -292,6 +461,7 @@ class OllamaService {
     IOSink? sink;
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 25);
+    _activeDownloadClient = client;
 
     try {
       if (await partFile.exists()) {
@@ -302,6 +472,10 @@ class OllamaService {
       HttpClientResponse? response;
 
       for (var redirects = 0; redirects < 8; redirects++) {
+        if (_cancelRequested) {
+          _wasCancelled = true;
+          return false;
+        }
         final request = await client.getUrl(currentUri);
         request.followRedirects = false;
         request.headers.set(
@@ -344,25 +518,60 @@ class OllamaService {
       }
 
       final totalBytes = response.contentLength;
+      if (totalBytes > 0) {
+        totalBytesNotifier.value = totalBytes;
+      }
       var receivedBytes = 0;
+      var lastNotifiedPercent = -1;
+      var lastNotifiedMillis = 0;
       sink = partFile.openWrite();
 
       await for (final chunk in response) {
+        if (_cancelRequested) {
+          _wasCancelled = true;
+          break;
+        }
         sink.add(chunk);
         receivedBytes += chunk.length;
+        downloadedBytesNotifier.value = receivedBytes;
+
+        double fraction;
         if (totalBytes > 0) {
-          installProgressNotifier.value =
-              (receivedBytes / totalBytes).clamp(0.01, 0.99);
+          fraction = (receivedBytes / totalBytes).clamp(0.01, 0.99);
         } else {
-          // Indeterminate progress ramp when Content-Length is omitted
           final mb = receivedBytes / (1024 * 1024);
-          installProgressNotifier.value = (mb / 500.0).clamp(0.05, 0.95);
+          fraction = (mb / 500.0).clamp(0.05, 0.95);
+        }
+        installProgressNotifier.value = fraction;
+
+        final percent = (fraction * 100).round();
+        final nowMillis = DateTime.now().millisecondsSinceEpoch;
+        if (percent != lastNotifiedPercent &&
+            (nowMillis - lastNotifiedMillis >= 400 || percent == 100)) {
+          lastNotifiedPercent = percent;
+          lastNotifiedMillis = nowMillis;
+          final dlStr = formatBytes(receivedBytes);
+          final totalStr =
+              totalBytes > 0 ? formatBytes(totalBytes) : '...';
+          unawaited(
+            _updateNativeDownloadNotification(
+              title: config.displayName,
+              body: '$percent% • $dlStr / $totalStr',
+              progress: percent,
+            ),
+          );
         }
       }
 
       await sink.flush();
       await sink.close();
       sink = null;
+
+      if (_cancelRequested) {
+        _wasCancelled = true;
+        if (await partFile.exists()) await partFile.delete();
+        return false;
+      }
 
       if (receivedBytes < 1024) {
         _lastInstallError =
@@ -373,7 +582,7 @@ class OllamaService {
 
       if (totalBytes > 0 && receivedBytes < totalBytes) {
         _lastInstallError =
-            'Download interrupted ($receivedBytes of $totalBytes bytes)';
+            'Download interrupted (${formatBytes(receivedBytes)} of ${formatBytes(totalBytes)})';
         if (await partFile.exists()) await partFile.delete();
         return false;
       }
@@ -385,7 +594,11 @@ class OllamaService {
       installProgressNotifier.value = 1.0;
       return true;
     } on Object catch (e) {
-      _lastInstallError = _formatInstallError(e);
+      if (_cancelRequested) {
+        _wasCancelled = true;
+      } else {
+        _lastInstallError = _formatInstallError(e);
+      }
       try {
         await sink?.close();
       } on Object {
@@ -400,6 +613,7 @@ class OllamaService {
       }
       return false;
     } finally {
+      _activeDownloadClient = null;
       client.close();
     }
   }

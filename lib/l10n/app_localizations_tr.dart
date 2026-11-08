@@ -639,11 +639,27 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String aiModelDownloadingDetailedLabel(
+    int percent,
+    String downloadedMb,
+    String totalMb,
+  ) {
+    return 'İndiriliyor... %$percent ($downloadedMb / $totalMb)';
+  }
+
+  @override
+  String get aiModelCancelDownloadButton => 'İptal';
+
+  @override
+  String get aiModelDownloadCancelledToast =>
+      'Model indirme işlemi iptal edildi.';
+
+  @override
   String get wifiWarningTitle => 'Wi-Fi Bağlantısı Yok';
 
   @override
   String get wifiWarningBody =>
-      'Wi-Fi ağına bağlı değilsiniz. Bir yapay zeka modelini indirmek yüksek miktarda mobil veri tüketebilir. Devam etmek istiyor musunuz?';
+      'Şu anda mobil veri kullanıyorsunuz. Bu yapay zeka modelini indirmek yüksek miktarda veri harcayabilir. Devam etmek istiyor musunuz?';
 
   @override
   String get wifiWarningConfirm => 'Yine de İndir';

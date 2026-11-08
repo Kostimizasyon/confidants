@@ -2,6 +2,7 @@ import 'package:confidants/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/ai_model_config.dart';
+import '../../../services/ollama_service.dart';
 import '../../theme/app_colors.dart';
 import '../../util/l10n_extensions.dart';
 
@@ -11,8 +12,11 @@ class ModelSelectorCard extends StatelessWidget {
   final bool isInstalled;
   final bool isInstalling;
   final double? installProgress;
+  final int downloadedBytes;
+  final int totalBytes;
   final VoidCallback? onInstall;
   final VoidCallback? onDelete;
+  final VoidCallback? onCancelDownload;
 
   const ModelSelectorCard({
     super.key,
@@ -21,8 +25,11 @@ class ModelSelectorCard extends StatelessWidget {
     this.isInstalled = false,
     this.isInstalling = false,
     this.installProgress,
+    this.downloadedBytes = 0,
+    this.totalBytes = 0,
     this.onInstall,
     this.onDelete,
+    this.onCancelDownload,
   });
 
   static String titleForId(AppLocalizations l10n, String id) {
@@ -201,39 +208,53 @@ class ModelSelectorCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (!isInstalling)
-                      if (isInstalled)
-                        OutlinedButton.icon(
-                          key: const ValueKey('delete_model_button'),
-                          onPressed: onDelete,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
+                    if (isInstalling)
+                      OutlinedButton.icon(
+                        key: const ValueKey('cancel_download_button'),
+                        onPressed: onCancelDownload,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          side: const BorderSide(color: AppColors.error),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
                           ),
-                          icon: const Icon(LucideIcons.trash2, size: 15),
-                          label: Text(l10n.aiModelDeleteButton),
-                        )
-                      else
-                        FilledButton.icon(
-                          key: const ValueKey('install_model_button'),
-                          onPressed: onInstall,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: isDark
-                                ? AppColors.accentHighlight
-                                : AppColors.primaryDarkBlue,
-                            foregroundColor: AppColors.textPrimaryDark,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
-                          icon: const Icon(LucideIcons.download, size: 15),
-                          label: Text(l10n.aiModelInstallButton),
                         ),
+                        icon: const Icon(LucideIcons.x, size: 15),
+                        label: Text(l10n.aiModelCancelDownloadButton),
+                      )
+                    else if (isInstalled)
+                      OutlinedButton.icon(
+                        key: const ValueKey('delete_model_button'),
+                        onPressed: onDelete,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          side: const BorderSide(color: AppColors.error),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.trash2, size: 15),
+                        label: Text(l10n.aiModelDeleteButton),
+                      )
+                    else
+                      FilledButton.icon(
+                        key: const ValueKey('install_model_button'),
+                        onPressed: onInstall,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: isDark
+                              ? AppColors.accentHighlight
+                              : AppColors.primaryDarkBlue,
+                          foregroundColor: AppColors.textPrimaryDark,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.download, size: 15),
+                        label: Text(l10n.aiModelInstallButton),
+                      ),
                   ],
                 ),
                 if (isInstalling) ...[
@@ -248,9 +269,17 @@ class ModelSelectorCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    l10n.aiModelInstallingLabel(
-                      ((installProgress ?? 0) * 100).round(),
-                    ),
+                    (downloadedBytes > 0 || totalBytes > 0)
+                        ? l10n.aiModelDownloadingDetailedLabel(
+                            ((installProgress ?? 0) * 100).round(),
+                            OllamaService.formatBytes(downloadedBytes),
+                            totalBytes > 0
+                                ? OllamaService.formatBytes(totalBytes)
+                                : '...',
+                          )
+                        : l10n.aiModelInstallingLabel(
+                            ((installProgress ?? 0) * 100).round(),
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: secondaryColor,
                     ),
