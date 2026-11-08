@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/custom_field.dart';
 import '../../../data_models/user_profile.dart';
@@ -14,6 +15,109 @@ typedef ProfileSaveCallback = void Function(
   UserProfile profile, {
   bool addToDeviceContacts,
 });
+
+/// Utility for formatting and normalizing raw numeric date inputs
+/// (e.g. `15041998`, `19980415`, `15.04.1998`, `1998-04-15`) into ISO `YYYY-MM-DD`.
+abstract final class BirthdayDateHelper {
+  static String formatTyping(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '';
+    final capped = digits.length > 8 ? digits.substring(0, 8) : digits;
+
+    if (_isYearFirst(capped)) {
+      if (capped.length <= 4) return capped;
+      if (capped.length <= 6) {
+        return '${capped.substring(0, 4)}-${capped.substring(4)}';
+      }
+      return '${capped.substring(0, 4)}-${capped.substring(4, 6)}-${capped.substring(6)}';
+    } else {
+      if (capped.length <= 2) return capped;
+      if (capped.length <= 4) {
+        return '${capped.substring(0, 2)}-${capped.substring(2)}';
+      }
+      return '${capped.substring(0, 2)}-${capped.substring(2, 4)}-${capped.substring(4)}';
+    }
+  }
+
+  static bool _isYearFirst(String digits) {
+    if (digits.length < 4) return false;
+    final firstTwo = int.tryParse(digits.substring(0, 2)) ?? 0;
+    final secondTwo = int.tryParse(digits.substring(2, 4)) ?? 0;
+    if (firstTwo != 19 && firstTwo != 20) return false;
+    if (secondTwo > 12 || secondTwo == 0) return true;
+    if (digits.length >= 6) {
+      final fifthSix = int.tryParse(digits.substring(4, 6)) ?? 0;
+      if (fifthSix == 19 || fifthSix == 20) return false;
+      if (fifthSix >= 1 && fifthSix <= 12) return true;
+    }
+    return false;
+  }
+
+  static String? normalizeToIso(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    final parts = trimmed
+        .split(RegExp(r'[-/. ]+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.length == 3) {
+      if (parts[0].length == 4) {
+        final y = int.tryParse(parts[0]);
+        final m = int.tryParse(parts[1]);
+        final d = int.tryParse(parts[2]);
+        if (_isValidYmd(y, m, d)) return _formatIso(y!, m!, d!);
+      } else if (parts[2].length == 4) {
+        final d = int.tryParse(parts[0]);
+        final m = int.tryParse(parts[1]);
+        final y = int.tryParse(parts[2]);
+        if (_isValidYmd(y, m, d)) return _formatIso(y!, m!, d!);
+      }
+    }
+
+    final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 8) {
+      if (_isYearFirst(digits)) {
+        final y = int.tryParse(digits.substring(0, 4));
+        final m = int.tryParse(digits.substring(4, 6));
+        final d = int.tryParse(digits.substring(6, 8));
+        if (_isValidYmd(y, m, d)) return _formatIso(y!, m!, d!);
+      } else {
+        final d = int.tryParse(digits.substring(0, 2));
+        final m = int.tryParse(digits.substring(2, 4));
+        final y = int.tryParse(digits.substring(4, 8));
+        if (_isValidYmd(y, m, d)) return _formatIso(y!, m!, d!);
+      }
+    }
+
+    return trimmed;
+  }
+
+  static bool _isValidYmd(int? y, int? m, int? d) {
+    if (y == null || m == null || d == null) return false;
+    return y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  }
+
+  static String _formatIso(int y, int m, int d) {
+    return '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+  }
+}
+
+class _BirthdayDateInputFormatter extends TextInputFormatter {
+  const _BirthdayDateInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = BirthdayDateHelper.formatTyping(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
 
 class ProfileForm extends StatefulWidget {
   final UserProfile initialProfile;
@@ -44,6 +148,7 @@ class ProfileFormState extends State<ProfileForm> {
   late final TextEditingController _nicknameController;
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
+  late final TextEditingController _birthdayController;
   late final TextEditingController _notesController;
   late final TextEditingController _likeInputController;
   late final TextEditingController _dislikeInputController;
@@ -78,6 +183,7 @@ class ProfileFormState extends State<ProfileForm> {
       _nicknameController.text = widget.initialProfile.nickname ?? '';
       _phoneController.text = widget.initialProfile.phoneNumber;
       _emailController.text = widget.initialProfile.email ?? '';
+      _birthdayController.text = widget.initialProfile.birthday ?? '';
       _notesController.text = widget.initialProfile.notesToRemember;
       _likes = List<String>.from(widget.initialProfile.likes);
       _dislikes = List<String>.from(widget.initialProfile.dislikes);
@@ -102,6 +208,7 @@ class ProfileFormState extends State<ProfileForm> {
     _nicknameController = TextEditingController(text: p.nickname ?? '');
     _phoneController = TextEditingController(text: p.phoneNumber);
     _emailController = TextEditingController(text: p.email ?? '');
+    _birthdayController = TextEditingController(text: p.birthday ?? '');
     _notesController = TextEditingController(text: p.notesToRemember);
     _likeInputController = TextEditingController();
     _dislikeInputController = TextEditingController();
@@ -128,6 +235,7 @@ class ProfileFormState extends State<ProfileForm> {
     _nicknameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _birthdayController.dispose();
     _notesController.dispose();
     _likeInputController.dispose();
     _dislikeInputController.dispose();
@@ -140,8 +248,9 @@ class ProfileFormState extends State<ProfileForm> {
   Future<void> _pickBirthday() async {
     if (!widget.isEditing) return;
     final now = DateTime.now();
-    final initialDate = _birthday != null
-        ? (DateTime.tryParse(_birthday!) ?? DateTime(now.year - 25, 1, 1))
+    final currentIso = BirthdayDateHelper.normalizeToIso(_birthdayController.text) ?? _birthday;
+    final initialDate = currentIso != null
+        ? (DateTime.tryParse(currentIso) ?? DateTime(now.year - 25, 1, 1))
         : DateTime(now.year - 25, 1, 1);
 
     final picked = await showDatePicker(
@@ -154,7 +263,10 @@ class ProfileFormState extends State<ProfileForm> {
     if (picked != null && mounted) {
       final isoDate =
           '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-      setState(() => _birthday = isoDate);
+      setState(() {
+        _birthday = isoDate;
+        _birthdayController.text = isoDate;
+      });
     }
   }
 
@@ -320,6 +432,9 @@ class ProfileFormState extends State<ProfileForm> {
         _mergedStackedList(_importantDates, _importantDateInputController);
     _importantEvents =
         _mergedStackedList(_importantEvents, _importantEventInputController);
+
+    _birthday = BirthdayDateHelper.normalizeToIso(_birthdayController.text);
+    _birthdayController.text = _birthday ?? '';
 
     final updated = UserProfile(
       id: initial.id,
@@ -869,10 +984,56 @@ class ProfileFormState extends State<ProfileForm> {
                 height: 16,
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,
               ),
-              InkWell(
-                onTap: widget.isEditing ? _pickBirthday : null,
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
+              if (widget.isEditing)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: TextField(
+                    key: const ValueKey('birthday_text_field'),
+                    controller: _birthdayController,
+                    keyboardType: TextInputType.datetime,
+                    inputFormatters: const [_BirthdayDateInputFormatter()],
+                    onChanged: (val) {
+                      setState(() {
+                        _birthday = BirthdayDateHelper.normalizeToIso(val);
+                      });
+                    },
+                    decoration: InputDecoration(
+                      labelText: l10n.selectBirthday,
+                      hintText: l10n.birthdayStoredHint,
+                      prefixIcon: const Icon(
+                        LucideIcons.cake,
+                        size: 18,
+                        color: AppColors.gradientPeachStart,
+                      ),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_birthdayController.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(LucideIcons.x, size: 18),
+                              onPressed: () {
+                                setState(() {
+                                  _birthdayController.clear();
+                                  _birthday = null;
+                                });
+                              },
+                            ),
+                          IconButton(
+                            icon: const Icon(
+                              LucideIcons.calendar,
+                              size: 18,
+                              color: AppColors.gradientPeachStart,
+                            ),
+                            tooltip: l10n.pickDateTooltip,
+                            onPressed: _pickBirthday,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Row(
                     children: [
@@ -892,22 +1053,21 @@ class ProfileFormState extends State<ProfileForm> {
                               _birthday ?? '—',
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontWeight: FontWeight.w500,
-                                color: _birthday != null ? null : secondaryTextColor,
+                                color: _birthday != null
+                                    ? null
+                                    : secondaryTextColor,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (widget.isEditing && _birthday != null)
-                        IconButton(
-                          icon: const Icon(LucideIcons.x, size: 18),
-                          onPressed: () => setState(() => _birthday = null),
-                        ),
                       Container(
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: AppColors.gradientPeachStart.withValues(alpha: 0.16),
+                          color: AppColors.gradientPeachStart.withValues(
+                            alpha: 0.16,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -919,7 +1079,6 @@ class ProfileFormState extends State<ProfileForm> {
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         ),

@@ -205,7 +205,7 @@
   "callDateToday": "Today",
   "callDateYesterday": "Yesterday",
   "selectBirthday": "Select Birthday",
-  "birthdayStoredHint": "ISO 8601 date stored locally",
+  "birthdayStoredHint": "e.g. 15041998 or 1998-04-15",
   "saveProfileButton": "Save Confidant",
 
   "customAttributesTitle": "Custom Attributes",
@@ -248,5 +248,30 @@
   "profileAndPhonebookSavedGeneric": "Confidant and phone contact saved!",
   "favoriteAddedToastGeneric": "Added to favorites!",
   "favoriteRemovedToastGeneric": "Removed from favorites!",
-  "phoneCopiedToast": "Phone number copied!"
+  "phoneCopiedToast": "Phone number copied!",
+  "aiModelInstallButton": "Install Model",
+  "aiModelDeleteButton": "Delete Model",
+  "aiModelInstalledBadge": "Installed",
+  "aiModelNotInstalledBadge": "Not Installed",
+  "aiModelInstallingLabel": "Installing via Ollama... {percent}%",
+  "@aiModelInstallingLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "wifiWarningTitle": "Not Connected to Wi-Fi",
+  "wifiWarningBody": "You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?",
+  "wifiWarningConfirm": "Download Anyway",
+  "swapModelDeleteOldTitle": "Delete Previous Model?",
+  "swapModelDeleteOldBody": "Would you like to delete {oldModel} to free up storage space?",
+  "@swapModelDeleteOldBody": {
+    "placeholders": {
+      "oldModel": { "type": "String" }
+    }
+  },
+  "keepOldModelButton": "Keep Both",
+  "deleteOldModelButton": "Delete Old Model",
+  "aiModelInstalledToast": "Model installed!",
+  "aiModelDeletedToast": "Model deleted!",
+  "aiModelAlreadyInstalledToast": "Model already installed — switched active model!"
 }

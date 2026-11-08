@@ -532,7 +532,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get selectBirthday => 'Doğum Günü Seç';
 
   @override
-  String get birthdayStoredHint => 'ISO 8601 tarihi yerel olarak saklanır';
+  String get birthdayStoredHint => 'ör. 15041998 veya 1998-04-15';
 
   @override
   String get saveProfileButton => 'Confidant\'ı Kaydet';
@@ -620,4 +620,55 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get phoneCopiedToast => 'Telefon numarası kopyalandı!';
+
+  @override
+  String get aiModelInstallButton => 'Modeli Yükle';
+
+  @override
+  String get aiModelDeleteButton => 'Modeli Sil';
+
+  @override
+  String get aiModelInstalledBadge => 'Yüklü';
+
+  @override
+  String get aiModelNotInstalledBadge => 'Yüklü Değil';
+
+  @override
+  String aiModelInstallingLabel(int percent) {
+    return 'Ollama ile yükleniyor... %$percent';
+  }
+
+  @override
+  String get wifiWarningTitle => 'Wi-Fi Bağlantısı Yok';
+
+  @override
+  String get wifiWarningBody =>
+      'Wi-Fi ağına bağlı değilsiniz. Bir yapay zeka modelini indirmek yüksek miktarda mobil veri tüketebilir. Devam etmek istiyor musunuz?';
+
+  @override
+  String get wifiWarningConfirm => 'Yine de İndir';
+
+  @override
+  String get swapModelDeleteOldTitle => 'Önceki Model Silinsin mi?';
+
+  @override
+  String swapModelDeleteOldBody(String oldModel) {
+    return 'Depolama alanı açmak için $oldModel modelini silmek ister misiniz?';
+  }
+
+  @override
+  String get keepOldModelButton => 'İkisini de Tut';
+
+  @override
+  String get deleteOldModelButton => 'Eski Modeli Sil';
+
+  @override
+  String get aiModelInstalledToast => 'Model yüklendi!';
+
+  @override
+  String get aiModelDeletedToast => 'Model silindi!';
+
+  @override
+  String get aiModelAlreadyInstalledToast =>
+      'Model zaten yüklü — aktif model değiştirildi!';
 }

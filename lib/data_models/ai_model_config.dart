@@ -15,12 +15,14 @@ class AiModelConfig {
 
   final String id;
   final String displayName;
+  final String ollamaTag;
   final String defaultFileName;
   final String downloadUrl;
 
   const AiModelConfig({
     required this.id,
     required this.displayName,
+    required this.ollamaTag,
     required this.defaultFileName,
     required this.downloadUrl,
   });
@@ -28,6 +30,7 @@ class AiModelConfig {
   const AiModelConfig.smolLm2()
       : id = idSmolLm2,
         displayName = 'SmolLM2 360M Instruct',
+        ollamaTag = 'smollm2:360m',
         defaultFileName = 'smollm2-360m-instruct-q8_0.gguf',
         downloadUrl =
             'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf';
@@ -35,6 +38,7 @@ class AiModelConfig {
   const AiModelConfig.qwen25HalfB()
       : id = idQwen25HalfB,
         displayName = 'Qwen 2.5 0.5B Instruct',
+        ollamaTag = 'qwen2.5:0.5b',
         defaultFileName = 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
         downloadUrl =
             'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf';
@@ -42,6 +46,7 @@ class AiModelConfig {
   const AiModelConfig.llama32OneB()
       : id = idLlama32OneB,
         displayName = 'Llama 3.2 1B Instruct',
+        ollamaTag = 'llama3.2:1b',
         defaultFileName = 'llama-3.2-1b-instruct-q4_k_m.gguf',
         downloadUrl =
             'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf';
@@ -49,6 +54,7 @@ class AiModelConfig {
   const AiModelConfig.qwen25OneHalfB()
       : id = idQwen25OneHalfB,
         displayName = 'Qwen 2.5 1.5B Instruct',
+        ollamaTag = 'qwen2.5:1.5b',
         defaultFileName = 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
         downloadUrl =
             'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf';
@@ -56,6 +62,7 @@ class AiModelConfig {
   const AiModelConfig.llama32ThreeB()
       : id = idLlama32ThreeB,
         displayName = 'Llama 3.2 3B Instruct',
+        ollamaTag = 'llama3.2:3b',
         defaultFileName = 'llama-3.2-3b-instruct-q4_k_m.gguf',
         downloadUrl =
             'https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf';

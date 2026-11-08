@@ -2,6 +2,7 @@ import 'package:confidants/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/auth_service.dart';
+import '../../services/ollama_service.dart';
 import '../../services/preferences_service.dart';
 import '../theme/app_colors.dart';
 import '../util/custom_app_bar.dart';
@@ -21,6 +22,13 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final PreferencesService _prefs = PreferencesService.instance;
   final AuthService _authService = AuthService.instance;
+  final OllamaService _ollama = OllamaService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _ollama.syncInstalledModels();
+  }
 
   Future<void> _handleLanguageChanged(String code) async {
     await _prefs.setLocaleCode(code);
@@ -73,15 +81,141 @@ class _SettingsPageState extends State<SettingsPage> {
     await _prefs.setRequireFingerprintLock(requestedValue);
   }
 
-  Future<void> _handleModelDropdownChanged(String modelId) async {
+  Future<bool> _confirmWifiBeforeDownload() async {
+    final onWifi = await _ollama.isConnectedToWifi();
+    if (onWifi) return true;
+    if (!mounted) return false;
+
     final l10n = context.l10n;
-    await _prefs.setSelectedModelId(modelId);
-    if (!mounted) return;
-    ProteinBar.success(
-      context,
-      l10n.aiModelSwitchedToast(ModelSelectorCard.titleForId(l10n, modelId)),
-      icon: LucideIcons.cpu,
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(LucideIcons.wifiOff, color: AppColors.error, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.wifiWarningTitle)),
+          ],
+        ),
+        content: Text(l10n.wifiWarningBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancelButton),
+          ),
+          FilledButton(
+            key: const ValueKey('wifi_warning_confirm_button'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.textPrimaryDark,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.wifiWarningConfirm),
+          ),
+        ],
+      ),
     );
+    return confirmed ?? false;
+  }
+
+  Future<void> _handleInstallModel(String modelId) async {
+    final l10n = context.l10n;
+    if (_prefs.isModelInstalled(modelId)) {
+      _prefs.triggerAppRefresh();
+      if (!mounted) return;
+      ProteinBar.success(
+        context,
+        l10n.aiModelAlreadyInstalledToast,
+        icon: LucideIcons.circleCheck,
+      );
+      return;
+    }
+
+    final proceed = await _confirmWifiBeforeDownload();
+    if (!proceed || !mounted) return;
+
+    final installed = await _ollama.installModel(modelId);
+    if (!mounted) return;
+
+    if (installed) {
+      ProteinBar.success(
+        context,
+        l10n.aiModelInstalledToast,
+        icon: LucideIcons.download,
+      );
+    }
+  }
+
+  Future<void> _handleDeleteModel(String modelId) async {
+    final l10n = context.l10n;
+    final deleted = await _ollama.deleteModel(modelId);
+    if (!mounted) return;
+
+    if (deleted) {
+      ProteinBar.success(
+        context,
+        l10n.aiModelDeletedToast,
+        icon: LucideIcons.trash2,
+      );
+    }
+  }
+
+  Future<void> _handleModelDropdownChanged(String modelId) async {
+    final oldModelId = _prefs.selectedModelId;
+    if (oldModelId == modelId) return;
+
+    final l10n = context.l10n;
+    final wasOldInstalled = _prefs.isModelInstalled(oldModelId);
+    final isNewAlreadyInstalled = _prefs.isModelInstalled(modelId);
+
+    await _prefs.setSelectedModelId(modelId);
+    _prefs.triggerAppRefresh();
+    if (!mounted) return;
+
+    if (isNewAlreadyInstalled) {
+      ProteinBar.success(
+        context,
+        l10n.aiModelAlreadyInstalledToast,
+        icon: LucideIcons.cpu,
+      );
+    } else {
+      ProteinBar.success(
+        context,
+        l10n.aiModelSwitchedToast(ModelSelectorCard.titleForId(l10n, modelId)),
+        icon: LucideIcons.cpu,
+      );
+    }
+
+    if (wasOldInstalled && mounted) {
+      final oldTitle = ModelSelectorCard.titleForId(l10n, oldModelId);
+      final deleteOld = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.swapModelDeleteOldTitle),
+          content: Text(l10n.swapModelDeleteOldBody(oldTitle)),
+          actions: [
+            TextButton(
+              key: const ValueKey('keep_old_model_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.keepOldModelButton),
+            ),
+            FilledButton(
+              key: const ValueKey('delete_old_model_button'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: AppColors.textPrimaryDark,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.deleteOldModelButton),
+            ),
+          ],
+        ),
+      );
+
+      if (deleteOld == true && mounted) {
+        await _handleDeleteModel(oldModelId);
+      }
+    }
   }
 
   @override
@@ -152,9 +286,38 @@ class _SettingsPageState extends State<SettingsPage> {
                     ValueListenableBuilder<String>(
                       valueListenable: _prefs.selectedModelIdNotifier,
                       builder: (context, selectedId, _) {
-                        return ModelSelectorCard(
-                          selectedModelId: selectedId,
-                          onModelChanged: _handleModelDropdownChanged,
+                        return ValueListenableBuilder<Set<String>>(
+                          valueListenable: _prefs.installedModelIdsNotifier,
+                          builder: (context, installedIds, _) {
+                            return ValueListenableBuilder<String?>(
+                              valueListenable:
+                                  _ollama.installingModelIdNotifier,
+                              builder: (context, installingId, _) {
+                                return ValueListenableBuilder<double?>(
+                                  valueListenable:
+                                      _ollama.installProgressNotifier,
+                                  builder: (context, progress, _) {
+                                    final isInstalled =
+                                        installedIds.contains(selectedId);
+                                    final isInstalling =
+                                        installingId == selectedId;
+                                    return ModelSelectorCard(
+                                      selectedModelId: selectedId,
+                                      onModelChanged:
+                                          _handleModelDropdownChanged,
+                                      isInstalled: isInstalled,
+                                      isInstalling: isInstalling,
+                                      installProgress: progress,
+                                      onInstall: () =>
+                                          _handleInstallModel(selectedId),
+                                      onDelete: () =>
+                                          _handleDeleteModel(selectedId),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          },
                         );
                       },
                     ),

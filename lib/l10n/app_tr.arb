@@ -203,7 +203,7 @@
   "callDateToday": "Bugün",
   "callDateYesterday": "Dün",
   "selectBirthday": "Doğum Günü Seç",
-  "birthdayStoredHint": "ISO 8601 tarihi yerel olarak saklanır",
+  "birthdayStoredHint": "ör. 15041998 veya 1998-04-15",
   "saveProfileButton": "Confidant'ı Kaydet",
 
   "customAttributesTitle": "Özel Nitelikler",
@@ -246,5 +246,30 @@
   "profileAndPhonebookSavedGeneric": "Confidant ve telefon kişisi kaydedildi!",
   "favoriteAddedToastGeneric": "Favorilere eklendi!",
   "favoriteRemovedToastGeneric": "Favorilerden çıkarıldı!",
-  "phoneCopiedToast": "Telefon numarası kopyalandı!"
+  "phoneCopiedToast": "Telefon numarası kopyalandı!",
+  "aiModelInstallButton": "Modeli Yükle",
+  "aiModelDeleteButton": "Modeli Sil",
+  "aiModelInstalledBadge": "Yüklü",
+  "aiModelNotInstalledBadge": "Yüklü Değil",
+  "aiModelInstallingLabel": "Ollama ile yükleniyor... %{percent}",
+  "@aiModelInstallingLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "wifiWarningTitle": "Wi-Fi Bağlantısı Yok",
+  "wifiWarningBody": "Wi-Fi ağına bağlı değilsiniz. Bir yapay zeka modelini indirmek yüksek miktarda mobil veri tüketebilir. Devam etmek istiyor musunuz?",
+  "wifiWarningConfirm": "Yine de İndir",
+  "swapModelDeleteOldTitle": "Önceki Model Silinsin mi?",
+  "swapModelDeleteOldBody": "Depolama alanı açmak için {oldModel} modelini silmek ister misiniz?",
+  "@swapModelDeleteOldBody": {
+    "placeholders": {
+      "oldModel": { "type": "String" }
+    }
+  },
+  "keepOldModelButton": "İkisini de Tut",
+  "deleteOldModelButton": "Eski Modeli Sil",
+  "aiModelInstalledToast": "Model yüklendi!",
+  "aiModelDeletedToast": "Model silindi!",
+  "aiModelAlreadyInstalledToast": "Model zaten yüklü — aktif model değiştirildi!"
 }

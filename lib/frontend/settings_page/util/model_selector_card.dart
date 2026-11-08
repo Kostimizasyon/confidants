@@ -8,11 +8,21 @@ import '../../util/l10n_extensions.dart';
 class ModelSelectorCard extends StatelessWidget {
   final String selectedModelId;
   final ValueChanged<String> onModelChanged;
+  final bool isInstalled;
+  final bool isInstalling;
+  final double? installProgress;
+  final VoidCallback? onInstall;
+  final VoidCallback? onDelete;
 
   const ModelSelectorCard({
     super.key,
     required this.selectedModelId,
     required this.onModelChanged,
+    this.isInstalled = false,
+    this.isInstalling = false,
+    this.installProgress,
+    this.onInstall,
+    this.onDelete,
   });
 
   static String titleForId(AppLocalizations l10n, String id) {
@@ -57,6 +67,7 @@ class ModelSelectorCard extends StatelessWidget {
     final effectiveId = AiModelConfig.allModelIds.contains(selectedModelId)
         ? selectedModelId
         : AiModelConfig.idQwen25HalfB;
+    final modelConfig = AiModelConfig.resolve(selectedId: effectiveId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,63 +76,187 @@ class ModelSelectorCard extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: DropdownButtonFormField<String>(
-              initialValue: effectiveId,
-              isExpanded: true,
-              icon: const Icon(LucideIcons.chevronDown, size: 18),
-              decoration: InputDecoration(
-                labelText: l10n.aiModelDropdownLabel,
-                prefixIcon: const Icon(LucideIcons.cpu, size: 18),
-              ),
-              selectedItemBuilder: (context) {
-                return AiModelConfig.allModelIds.map((id) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      titleForId(l10n, id),
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  );
-                }).toList();
-              },
-              items: AiModelConfig.allModelIds.map((id) {
-                return DropdownMenuItem<String>(
-                  value: id,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: ValueKey('model_dropdown_$effectiveId'),
+                  initialValue: effectiveId,
+                  isExpanded: true,
+                  icon: const Icon(LucideIcons.chevronDown, size: 18),
+                  decoration: InputDecoration(
+                    labelText: l10n.aiModelDropdownLabel,
+                    prefixIcon: const Icon(LucideIcons.cpu, size: 18),
+                  ),
+                  selectedItemBuilder: (context) {
+                    return AiModelConfig.allModelIds.map((id) {
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
                           titleForId(l10n, id),
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          specsForId(l10n, id),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: secondaryColor,
-                            fontSize: 11,
+                      );
+                    }).toList();
+                  },
+                  items: AiModelConfig.allModelIds.map((id) {
+                    return DropdownMenuItem<String>(
+                      key: ValueKey('model_dropdown_item_$id'),
+                      value: id,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              titleForId(l10n, id),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              specsForId(l10n, id),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: secondaryColor,
+                                fontSize: 11,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: isInstalling
+                      ? null
+                      : (value) {
+                          if (value != null) onModelChanged(value);
+                        },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isInstalled
+                            ? AppColors.success.withValues(alpha: 0.14)
+                            : (isDark
+                                  ? AppColors.secondaryDarkBlue
+                                  : AppColors.backgroundLight),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isInstalled
+                              ? AppColors.success
+                              : (isDark
+                                    ? AppColors.borderDark
+                                    : AppColors.borderLight),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isInstalled
+                                ? LucideIcons.circleCheck
+                                : LucideIcons.circleDashed,
+                            size: 13,
+                            color: isInstalled
+                                ? AppColors.success
+                                : secondaryColor,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 5),
+                          Text(
+                            isInstalled
+                                ? l10n.aiModelInstalledBadge
+                                : l10n.aiModelNotInstalledBadge,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: isInstalled
+                                  ? AppColors.success
+                                  : secondaryColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        modelConfig.ollamaTag,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: secondaryColor,
                         ),
-                      ],
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (!isInstalling)
+                      if (isInstalled)
+                        OutlinedButton.icon(
+                          key: const ValueKey('delete_model_button'),
+                          onPressed: onDelete,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.trash2, size: 15),
+                          label: Text(l10n.aiModelDeleteButton),
+                        )
+                      else
+                        FilledButton.icon(
+                          key: const ValueKey('install_model_button'),
+                          onPressed: onInstall,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: isDark
+                                ? AppColors.accentHighlight
+                                : AppColors.primaryDarkBlue,
+                            foregroundColor: AppColors.textPrimaryDark,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.download, size: 15),
+                          label: Text(l10n.aiModelInstallButton),
+                        ),
+                  ],
+                ),
+                if (isInstalling) ...[
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: installProgress,
+                    backgroundColor: isDark
+                        ? AppColors.borderDark
+                        : AppColors.borderLight,
+                    color: AppColors.accentHighlight,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.aiModelInstallingLabel(
+                      ((installProgress ?? 0) * 100).round(),
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: secondaryColor,
                     ),
                   ),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) onModelChanged(value);
-              },
+                ],
+              ],
             ),
           ),
         ),

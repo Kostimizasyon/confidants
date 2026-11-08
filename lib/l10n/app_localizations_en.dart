@@ -529,7 +529,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectBirthday => 'Select Birthday';
 
   @override
-  String get birthdayStoredHint => 'ISO 8601 date stored locally';
+  String get birthdayStoredHint => 'e.g. 15041998 or 1998-04-15';
 
   @override
   String get saveProfileButton => 'Save Confidant';
@@ -618,4 +618,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneCopiedToast => 'Phone number copied!';
+
+  @override
+  String get aiModelInstallButton => 'Install Model';
+
+  @override
+  String get aiModelDeleteButton => 'Delete Model';
+
+  @override
+  String get aiModelInstalledBadge => 'Installed';
+
+  @override
+  String get aiModelNotInstalledBadge => 'Not Installed';
+
+  @override
+  String aiModelInstallingLabel(int percent) {
+    return 'Installing via Ollama... $percent%';
+  }
+
+  @override
+  String get wifiWarningTitle => 'Not Connected to Wi-Fi';
+
+  @override
+  String get wifiWarningBody =>
+      'You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?';
+
+  @override
+  String get wifiWarningConfirm => 'Download Anyway';
+
+  @override
+  String get swapModelDeleteOldTitle => 'Delete Previous Model?';
+
+  @override
+  String swapModelDeleteOldBody(String oldModel) {
+    return 'Would you like to delete $oldModel to free up storage space?';
+  }
+
+  @override
+  String get keepOldModelButton => 'Keep Both';
+
+  @override
+  String get deleteOldModelButton => 'Delete Old Model';
+
+  @override
+  String get aiModelInstalledToast => 'Model installed!';
+
+  @override
+  String get aiModelDeletedToast => 'Model deleted!';
+
+  @override
+  String get aiModelAlreadyInstalledToast =>
+      'Model already installed — switched active model!';
 }

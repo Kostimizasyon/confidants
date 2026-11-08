@@ -1177,6 +1177,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phone number copied!'**
   String get phoneCopiedToast;
+
+  /// No description provided for @aiModelInstallButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Model'**
+  String get aiModelInstallButton;
+
+  /// No description provided for @aiModelDeleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Model'**
+  String get aiModelDeleteButton;
+
+  /// No description provided for @aiModelInstalledBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get aiModelInstalledBadge;
+
+  /// No description provided for @aiModelNotInstalledBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Installed'**
+  String get aiModelNotInstalledBadge;
+
+  /// No description provided for @aiModelInstallingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing via Ollama... {percent}%'**
+  String aiModelInstallingLabel(int percent);
+
+  /// No description provided for @wifiWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Connected to Wi-Fi'**
+  String get wifiWarningTitle;
+
+  /// No description provided for @wifiWarningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?'**
+  String get wifiWarningBody;
+
+  /// No description provided for @wifiWarningConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Anyway'**
+  String get wifiWarningConfirm;
+
+  /// No description provided for @swapModelDeleteOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Previous Model?'**
+  String get swapModelDeleteOldTitle;
+
+  /// No description provided for @swapModelDeleteOldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Would you like to delete {oldModel} to free up storage space?'**
+  String swapModelDeleteOldBody(String oldModel);
+
+  /// No description provided for @keepOldModelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Both'**
+  String get keepOldModelButton;
+
+  /// No description provided for @deleteOldModelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Old Model'**
+  String get deleteOldModelButton;
+
+  /// No description provided for @aiModelInstalledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model installed!'**
+  String get aiModelInstalledToast;
+
+  /// No description provided for @aiModelDeletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model deleted!'**
+  String get aiModelDeletedToast;
+
+  /// No description provided for @aiModelAlreadyInstalledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model already installed — switched active model!'**
+  String get aiModelAlreadyInstalledToast;
 }
 
 class _AppLocalizationsDelegate

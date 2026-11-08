@@ -214,5 +214,50 @@ void main() {
       expect(savedProfile!.importantDates, ['2026-05-14 — Anniversary']);
       expect(savedProfile!.importantEvents, ['Graduated architecture school']);
     });
+
+    testWidgets('raw numeric birthday input formats live and normalizes to ISO YYYY-MM-DD on save', (
+      WidgetTester tester,
+    ) async {
+      expect(BirthdayDateHelper.formatTyping('15041998'), '15-04-1998');
+      expect(BirthdayDateHelper.normalizeToIso('15041998'), '1998-04-15');
+      expect(BirthdayDateHelper.formatTyping('19980415'), '1998-04-15');
+      expect(BirthdayDateHelper.normalizeToIso('19980415'), '1998-04-15');
+
+      UserProfile? savedProfile;
+      final emptyProfile = UserProfile.empty(profileHash: 'hash_bday');
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          child: ProfileForm(
+            initialProfile: emptyProfile,
+            isNew: true,
+            onSave: (profile, {bool addToDeviceContacts = false}) {
+              savedProfile = profile;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, 'Deniz');
+      await tester.pumpAndSettle();
+
+      final bdayField = find.byKey(const ValueKey('birthday_text_field'));
+      await tester.ensureVisible(bdayField);
+      await tester.enterText(bdayField, '15041998');
+      await tester.pumpAndSettle();
+
+      final bdayWidget = tester.widget<TextField>(bdayField);
+      expect(bdayWidget.controller?.text, '15-04-1998');
+
+      final saveButton = find.byType(FilledButton);
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(savedProfile, isNotNull);
+      expect(savedProfile!.birthday, '1998-04-15');
+    });
   });
 }

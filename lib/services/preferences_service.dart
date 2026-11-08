@@ -11,7 +11,10 @@ class PreferencesService {
   static const String _keyRequireFingerprintLock = 'require_fingerprint_lock';
   static const String _keyIsAiEnabled = 'is_ai_enabled';
   static const String _keySelectedAiModel = 'selected_ai_model';
+  static const String _keyInstalledAiModels = 'installed_ai_models';
+  static const String _keyOllamaBaseUrl = 'ollama_base_url';
   static const String _keyLocale = 'app_locale';
+  static const String defaultOllamaBaseUrl = 'http://127.0.0.1:11434';
 
   SharedPreferences? _prefs;
 
@@ -21,9 +24,14 @@ class PreferencesService {
   final ValueNotifier<bool> isAiEnabledNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<String> selectedModelIdNotifier =
       ValueNotifier<String>(AiModelConfig.idQwen25HalfB);
+  final ValueNotifier<Set<String>> installedModelIdsNotifier =
+      ValueNotifier<Set<String>>(<String>{});
+  final ValueNotifier<String> ollamaBaseUrlNotifier =
+      ValueNotifier<String>(defaultOllamaBaseUrl);
   final ValueNotifier<String> languageCodeNotifier =
       ValueNotifier<String>('system');
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier<Locale?>(null);
+  final ValueNotifier<int> appRefreshRevision = ValueNotifier<int>(0);
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -33,6 +41,11 @@ class PreferencesService {
     isAiEnabledNotifier.value = _prefs!.getBool(_keyIsAiEnabled) ?? false;
     selectedModelIdNotifier.value =
         _prefs!.getString(_keySelectedAiModel) ?? AiModelConfig.idQwen25HalfB;
+    final storedInstalled =
+        _prefs!.getStringList(_keyInstalledAiModels) ?? const <String>[];
+    installedModelIdsNotifier.value = Set<String>.from(storedInstalled);
+    ollamaBaseUrlNotifier.value =
+        _prefs!.getString(_keyOllamaBaseUrl) ?? defaultOllamaBaseUrl;
 
     final savedLocale = _prefs!.getString(_keyLocale) ?? 'system';
     languageCodeNotifier.value = savedLocale;
@@ -54,6 +67,48 @@ class PreferencesService {
   AiModelConfig get activeAiModel => AiModelConfig.resolve(
         selectedId: selectedModelIdNotifier.value,
       );
+
+  Set<String> get installedModelIds => installedModelIdsNotifier.value;
+
+  String get ollamaBaseUrl => ollamaBaseUrlNotifier.value;
+
+  bool isModelInstalled(String modelId) =>
+      installedModelIdsNotifier.value.contains(modelId);
+
+  void triggerAppRefresh() {
+    appRefreshRevision.value++;
+  }
+
+  Future<void> markModelInstalled(String modelId) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final updated = <String>{...installedModelIdsNotifier.value, modelId};
+    await prefs.setStringList(_keyInstalledAiModels, updated.toList());
+    installedModelIdsNotifier.value = updated;
+    triggerAppRefresh();
+  }
+
+  Future<void> markModelDeleted(String modelId) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final updated = <String>{...installedModelIdsNotifier.value}..remove(modelId);
+    await prefs.setStringList(_keyInstalledAiModels, updated.toList());
+    installedModelIdsNotifier.value = updated;
+    triggerAppRefresh();
+  }
+
+  Future<void> setInstalledModels(Set<String> modelIds) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final copy = Set<String>.from(modelIds);
+    await prefs.setStringList(_keyInstalledAiModels, copy.toList());
+    installedModelIdsNotifier.value = copy;
+    triggerAppRefresh();
+  }
+
+  Future<void> setOllamaBaseUrl(String url) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final cleaned = url.trim().isEmpty ? defaultOllamaBaseUrl : url.trim();
+    await prefs.setString(_keyOllamaBaseUrl, cleaned);
+    ollamaBaseUrlNotifier.value = cleaned;
+  }
 
   Future<void> setDarkMode(bool value) async {
     final prefs = _prefs ?? await SharedPreferences.getInstance();

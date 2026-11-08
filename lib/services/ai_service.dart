@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import '../data_models/ai_model_config.dart';
+import 'ai_tools_service.dart';
+import 'database_helper.dart';
 import 'export_service.dart';
+import 'ollama_service.dart';
 import 'preferences_service.dart';
 
 class AiService {
@@ -11,12 +14,21 @@ class AiService {
 
   final ExportService _exportService = ExportService.instance;
   final PreferencesService _prefs = PreferencesService.instance;
+  final OllamaService _ollamaService = OllamaService.instance;
+  final AiToolsService _toolsService = AiToolsService.instance;
 
   AiModelConfig get activeModel => _prefs.activeAiModel;
 
   Future<int> getIndexedChunkCount() async {
     final files = await _exportService.listChunkFiles();
-    return files.length;
+    if (files.isNotEmpty) return files.length;
+    try {
+      final sqliteProfiles =
+          await DatabaseHelper.instance.getTrainingEnabledProfiles();
+      return sqliteProfiles.length;
+    } on Object {
+      return 0;
+    }
   }
 
   Future<String> generateResponse({
@@ -27,28 +39,42 @@ class AiService {
         formatMockResponse,
   }) async {
     final contextChunks = await _exportService.listChunkFiles();
-    if (contextChunks.isEmpty) {
+    final parsedChunks = await _readChunkPayloads(contextChunks);
+    final sqliteProfiles = await _toolsService.querySqliteConfidants();
+
+    if (parsedChunks.isEmpty && sqliteProfiles.isEmpty) {
       return noContextMessage;
     }
 
-    final parsedChunks = await _readChunkPayloads(contextChunks);
-    final systemPrompt = _buildSystemPrompt(parsedChunks);
+    final effectiveChunks =
+        parsedChunks.isNotEmpty ? parsedChunks : sqliteProfiles;
+    final systemPrompt = _buildSystemPrompt(effectiveChunks);
     final model = activeModel;
 
-    // TODO: AI API call - Ingest context files from ExportService and dispatch prompt to local LLM
-    // Expected input: List<File> contextChunks, String userQuery (plus AiModelConfig model & String systemPrompt)
-    // Expected output: Stream<String> or Future<String> modelResponse
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    // 1. Attempt live Ollama inference with SQLite & JSON tool-calling
+    final ollamaReply = await _ollamaService.chatWithTools(
+      model: model,
+      messages: [
+        {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': userQuery},
+      ],
+      tools: AiToolsService.ollamaToolsSchema,
+      onToolCall: _toolsService.executeToolCall,
+    );
+    if (ollamaReply != null && ollamaReply.isNotEmpty) {
+      return ollamaReply;
+    }
 
-    final matchedSummary = _searchContextChunks(
+    // 2. Local tool-execution fallback querying both SQLite & JSON chunks
+    final matchedSummary = await _executeLocalToolsSearch(
       query: userQuery,
-      chunks: parsedChunks,
+      fallbackChunks: effectiveChunks,
       systemPrompt: systemPrompt,
     );
 
     return formatMockResponse(
       model.displayName,
-      parsedChunks.length,
+      effectiveChunks.length,
       matchedSummary ?? noMatchMessage,
     );
   }
@@ -74,7 +100,11 @@ class AiService {
   String _buildSystemPrompt(List<Map<String, dynamic>> chunks) {
     final buffer = StringBuffer(
       'You are Confidants AI, an offline personal memory assistant. '
-      'Answer the user strictly using the following JSON profile chunks:\n',
+      'You have tools to query the local SQLite database '
+      '(query_sqlite_confidants, get_sqlite_confidant_by_name) and '
+      'exported JSON context chunks (query_json_context_chunks, '
+      'list_all_confidants_summary). Answer strictly using verified '
+      'Confidant records:\n',
     );
     for (final chunk in chunks) {
       buffer.writeln(jsonEncode(chunk));
@@ -82,32 +112,46 @@ class AiService {
     return buffer.toString();
   }
 
-  String? _searchContextChunks({
+  Future<String?> _executeLocalToolsSearch({
     required String query,
-    required List<Map<String, dynamic>> chunks,
+    required List<Map<String, dynamic>> fallbackChunks,
     required String systemPrompt,
-  }) {
+  }) async {
     if (systemPrompt.isEmpty) return null;
 
-    final tokens = query
-        .toLowerCase()
-        .split(RegExp(r'[^a-z0-9ğüşıöç]+'))
-        .where((t) => t.length >= 2)
-        .toList();
+    final sqliteHits = await _toolsService.querySqliteConfidants(query: query);
+    final jsonHits =
+        await _toolsService.queryJsonContextChunks(keyword: query);
 
-    if (tokens.isEmpty) return null;
+    final combinedByHash = <String, Map<String, dynamic>>{};
+    for (final item in [...sqliteHits, ...jsonHits]) {
+      final key = (item['profile_hash'] as String?) ??
+          (item['name'] as String?) ??
+          item.hashCode.toString();
+      combinedByHash[key] = item;
+    }
 
-    final matches = <String>[];
-    for (final chunk in chunks) {
-      final rawText = jsonEncode(chunk).toLowerCase();
-      final hit = tokens.any(rawText.contains);
-      if (hit) {
-        matches.add(_formatChunkSummary(chunk));
+    if (combinedByHash.isEmpty) {
+      // Fallback token check on fallbackChunks
+      final tokens = query
+          .toLowerCase()
+          .split(RegExp(r'[^a-z0-9ğüşıöç]+'))
+          .where((t) => t.length >= 2)
+          .toList();
+      if (tokens.isEmpty) return null;
+      for (final chunk in fallbackChunks) {
+        final rawText = jsonEncode(chunk).toLowerCase();
+        if (tokens.any(rawText.contains)) {
+          final key = (chunk['profile_hash'] as String?) ??
+              (chunk['name'] as String?) ??
+              chunk.hashCode.toString();
+          combinedByHash[key] = chunk;
+        }
       }
     }
 
-    if (matches.isEmpty) return null;
-    return matches.join('\n\n');
+    if (combinedByHash.isEmpty) return null;
+    return combinedByHash.values.map(_formatChunkSummary).join('\n\n');
   }
 
   String _formatChunkSummary(Map<String, dynamic> chunk) {
