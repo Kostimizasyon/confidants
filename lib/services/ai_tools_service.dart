@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:llamadart/llamadart.dart';
 import '../data_models/user_profile.dart';
 import 'database_helper.dart';
 import 'export_service.dart';
@@ -101,6 +102,71 @@ class AiToolsService {
       },
     },
   ];
+
+  /// Builds on-device `llamadart` [ToolDefinition]s for all 5 GGUF models so
+  /// they can query both SQLite and exported JSON context chunks directly.
+  List<ToolDefinition> buildLlamaDartTools() {
+    return [
+      ToolDefinition(
+        name: 'query_sqlite_confidants',
+        description:
+            'Search Confidants stored in the local SQLite database by keyword (name, nickname, notes, likes, dislikes, hobbies, important dates/events) or filter by favorites.',
+        parameters: [
+          ToolParam.string(
+            'query',
+            description:
+                'Keyword to search across confidant names, nicknames, notes, likes, dislikes, hobbies, important dates, or important events.',
+          ),
+          ToolParam.boolean(
+            'favorites_only',
+            description: 'If true, only return favorite confidants.',
+          ),
+        ],
+        handler: (params) =>
+            executeToolCall('query_sqlite_confidants', params.raw),
+      ),
+      ToolDefinition(
+        name: 'get_sqlite_confidant_by_name',
+        description:
+            'Fetch the full structured SQLite profile and custom attributes for a specific Confidant by name or nickname.',
+        parameters: [
+          ToolParam.string(
+            'name',
+            description: 'Full or partial name or nickname of the confidant.',
+            required: true,
+          ),
+        ],
+        handler: (params) =>
+            executeToolCall('get_sqlite_confidant_by_name', params.raw),
+      ),
+      ToolDefinition(
+        name: 'query_json_context_chunks',
+        description:
+            'Search exported JSON context chunk files on disk by keyword or profile_hash.',
+        parameters: [
+          ToolParam.string(
+            'keyword',
+            description:
+                'Case-insensitive keyword to match against exported JSON chunk payloads.',
+          ),
+          ToolParam.string(
+            'profile_hash',
+            description: 'Optional SHA-256 profile_hash to match directly.',
+          ),
+        ],
+        handler: (params) =>
+            executeToolCall('query_json_context_chunks', params.raw),
+      ),
+      ToolDefinition(
+        name: 'list_all_confidants_summary',
+        description:
+            'List a summary of all training-enabled Confidants from both SQLite and JSON context chunks.',
+        parameters: const [],
+        handler: (params) =>
+            executeToolCall('list_all_confidants_summary', params.raw),
+      ),
+    ];
+  }
 
   /// Executes a named tool call and returns a JSON-encoded result string.
   Future<String> executeToolCall(

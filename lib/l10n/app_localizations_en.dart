@@ -633,7 +633,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiModelInstallingLabel(int percent) {
-    return 'Installing via Ollama... $percent%';
+    return 'Downloading model... $percent%';
   }
 
   @override
@@ -662,6 +662,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiModelInstalledToast => 'Model installed!';
+
+  @override
+  String get aiModelInstallFailedToast => 'Model download failed!';
 
   @override
   String get aiModelDeletedToast => 'Model deleted!';

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:confidants/data_models/ai_model_config.dart';
 import 'package:confidants/frontend/settings_page/settings_page.dart';
 import 'package:confidants/frontend/util/proteinbar.dart';
@@ -37,10 +38,14 @@ void main() {
     );
     await PreferencesService.instance.setInstalledModels(<String>{});
     OllamaService.instance.setWifiOverrideForTesting(null);
+    OllamaService.instance.setSimulateInstallForTesting(true);
+    OllamaService.instance.setModelsDirectoryForTesting(null);
   });
 
   tearDown(() {
     OllamaService.instance.setWifiOverrideForTesting(null);
+    OllamaService.instance.setSimulateInstallForTesting(false);
+    OllamaService.instance.setModelsDirectoryForTesting(null);
   });
 
   group('Ollama model install, Wi-Fi warning, swap & delete tests', () {
@@ -161,8 +166,19 @@ void main() {
     );
   });
 
-  group('AiToolsService SQLite & JSON tool definitions', () {
-    test('exposes both SQLite and JSON context query tools for Ollama', () {
+  group('All 5 GGUF models & AiToolsService SQLite + JSON tools', () {
+    test('all 5 models have valid GGUF download URLs, filenames, and tags', () {
+      expect(AiModelConfig.allModelIds.length, 5);
+      for (final id in AiModelConfig.allModelIds) {
+        final cfg = AiModelConfig.resolve(selectedId: id);
+        expect(cfg.id, id);
+        expect(cfg.defaultFileName.endsWith('.gguf'), isTrue);
+        expect(cfg.downloadUrl.startsWith('https://huggingface.co/'), isTrue);
+        expect(cfg.ollamaTag.isNotEmpty, isTrue);
+      }
+    });
+
+    test('exposes both llamadart and Ollama SQLite & JSON context query tools', () {
       final toolNames = AiToolsService.ollamaToolsSchema
           .map((t) => (t['function'] as Map<String, dynamic>)['name'] as String)
           .toList();
@@ -176,6 +192,49 @@ void main() {
           'list_all_confidants_summary',
         ]),
       );
+
+      final llamaDartTools = AiToolsService.instance.buildLlamaDartTools();
+      expect(
+        llamaDartTools.map((t) => t.name).toList(),
+        containsAll([
+          'query_sqlite_confidants',
+          'get_sqlite_confidant_by_name',
+          'query_json_context_chunks',
+          'list_all_confidants_summary',
+        ]),
+      );
+    });
+
+    test('syncInstalledModels and deleteModel manage real .gguf files on disk', () async {
+      OllamaService.instance.setSimulateInstallForTesting(false);
+      final tempDir = await Directory.systemTemp.createTemp('confidants_models_test_');
+      try {
+        OllamaService.instance.setModelsDirectoryForTesting(tempDir);
+
+        // Write a dummy >1KB .gguf file for Llama 3.2 1B
+        final llamaFile =
+            await OllamaService.instance.getModelFile(AiModelConfig.idLlama32OneB);
+        await llamaFile.writeAsBytes(List<int>.filled(2048, 42));
+
+        final synced = await OllamaService.instance.syncInstalledModels();
+        expect(synced.contains(AiModelConfig.idLlama32OneB), isTrue);
+        expect(
+          await OllamaService.instance.isGgufFileDownloaded(AiModelConfig.idLlama32OneB),
+          isTrue,
+        );
+
+        // Deleting the model deletes the .gguf file from disk
+        await OllamaService.instance.deleteModel(AiModelConfig.idLlama32OneB);
+        expect(await llamaFile.exists(), isFalse);
+        expect(
+          PreferencesService.instance.isModelInstalled(AiModelConfig.idLlama32OneB),
+          isFalse,
+        );
+      } finally {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      }
     });
   });
 }

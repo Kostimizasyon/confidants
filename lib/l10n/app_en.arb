@@ -253,7 +253,7 @@
   "aiModelDeleteButton": "Delete Model",
   "aiModelInstalledBadge": "Installed",
   "aiModelNotInstalledBadge": "Not Installed",
-  "aiModelInstallingLabel": "Installing via Ollama... {percent}%",
+  "aiModelInstallingLabel": "Downloading model... {percent}%",
   "@aiModelInstallingLabel": {
     "placeholders": {
       "percent": { "type": "int" }
@@ -272,6 +272,7 @@
   "keepOldModelButton": "Keep Both",
   "deleteOldModelButton": "Delete Old Model",
   "aiModelInstalledToast": "Model installed!",
+  "aiModelInstallFailedToast": "Model download failed!",
   "aiModelDeletedToast": "Model deleted!",
   "aiModelAlreadyInstalledToast": "Model already installed — switched active model!"
 }

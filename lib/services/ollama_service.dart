@@ -2,11 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:llamadart/llamadart.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../data_models/ai_model_config.dart';
+import 'ai_tools_service.dart';
 import 'preferences_service.dart';
 
-/// Manages Ollama model installation (`pull`), deletion (`delete`), installed
-/// tag discovery (`tags`), Wi-Fi checks, and tool-enabled `/api/chat` requests.
+/// Manages on-device GGUF model downloads from HuggingFace (`AiModelConfig.downloadUrl`),
+/// on-device LLM inference via `llamadart` (`LlamaEngine`) across all 5 configured
+/// models (`SmolLM2 360M`, `Qwen 2.5 0.5B`, `Llama 3.2 1B`, `Qwen 2.5 1.5B`,
+/// `Llama 3.2 3B`), plus optional local Ollama daemon (`/api/pull`, `/api/delete`,
+/// `/api/tags`, `/api/chat`) interoperability and Wi-Fi checks.
 class OllamaService {
   OllamaService._();
 
@@ -23,10 +30,62 @@ class OllamaService {
       ValueNotifier<double?>(null);
 
   bool? _wifiOverrideForTest;
+  bool _simulateInstallForTest = false;
+  Directory? _modelsDirOverrideForTest;
+
+  LlamaEngine? _engine;
+  String? _loadedModelId;
 
   /// Allows overriding Wi-Fi detection in widget/unit tests.
   void setWifiOverrideForTesting(bool? isWifi) {
     _wifiOverrideForTest = isWifi;
+  }
+
+  /// Enables or disables fast simulated installs for widget tests.
+  /// In production (`false`), `installModel` downloads the real `.gguf` file
+  /// from `AiModelConfig.downloadUrl`.
+  void setSimulateInstallForTesting(bool simulate) {
+    _simulateInstallForTest = simulate;
+  }
+
+  /// Overrides the local directory where `.gguf` models are stored during tests.
+  void setModelsDirectoryForTesting(Directory? dir) {
+    _modelsDirOverrideForTest = dir;
+  }
+
+  /// Returns the local directory where downloaded `.gguf` model files live.
+  Future<Directory> getModelsDirectory() async {
+    if (_modelsDirOverrideForTest != null) {
+      if (!await _modelsDirOverrideForTest!.exists()) {
+        await _modelsDirOverrideForTest!.create(recursive: true);
+      }
+      return _modelsDirOverrideForTest!;
+    }
+    final docsDir = await getApplicationDocumentsDirectory();
+    final modelsDir = Directory(p.join(docsDir.path, 'ai_models'));
+    if (!await modelsDir.exists()) {
+      await modelsDir.create(recursive: true);
+    }
+    return modelsDir;
+  }
+
+  /// Returns the local `.gguf` [File] for [modelId].
+  Future<File> getModelFile(String modelId) async {
+    final config = AiModelConfig.resolve(selectedId: modelId);
+    final dir = await getModelsDirectory();
+    return File(p.join(dir.path, config.defaultFileName));
+  }
+
+  /// Returns `true` if the `.gguf` file for [modelId] exists on disk and is non-empty.
+  Future<bool> isGgufFileDownloaded(String modelId) async {
+    try {
+      final file = await getModelFile(modelId);
+      if (!await file.exists()) return false;
+      final length = await file.length();
+      return length > 1024;
+    } on Object {
+      return false;
+    }
   }
 
   /// Checks whether the device appears to be on a Wi-Fi / LAN interface.
@@ -56,16 +115,31 @@ class OllamaService {
     }
   }
 
-  /// Synchronizes installed models from a reachable Ollama server (`/api/tags`)
-  /// and merges with persisted installed models in [PreferencesService].
+  /// Synchronizes installed models by checking downloaded `.gguf` files on disk
+  /// for all 5 models (`AiModelConfig.allModelIds`) and any reachable Ollama
+  /// server (`/api/tags`), updating [PreferencesService].
   Future<Set<String>> syncInstalledModels() async {
-    final current = Set<String>.from(_prefs.installedModelIds);
+    if (_simulateInstallForTest) {
+      return Set<String>.from(_prefs.installedModelIds);
+    }
+
+    final verifiedInstalled = <String>{};
+
+    // 1. Check actual downloaded .gguf files on device storage for all 5 models
+    for (final id in AiModelConfig.allModelIds) {
+      if (await isGgufFileDownloaded(id)) {
+        verifiedInstalled.add(id);
+      }
+    }
+
+    // 2. Also check optional local Ollama daemon (/api/tags)
     try {
       final client = HttpClient()
         ..connectionTimeout = const Duration(milliseconds: 1200);
       final uri = Uri.parse('${_prefs.ollamaBaseUrl}/api/tags');
       final req = await client.getUrl(uri);
-      final resp = await req.close().timeout(const Duration(milliseconds: 1500));
+      final resp =
+          await req.close().timeout(const Duration(milliseconds: 1500));
       if (resp.statusCode == 200) {
         final body = await resp.transform(utf8.decoder).join();
         final decoded = jsonDecode(body);
@@ -81,46 +155,176 @@ class OllamaService {
             final cfg = AiModelConfig.resolve(selectedId: id);
             final tag = cfg.ollamaTag.toLowerCase();
             if (remoteTags.any((t) => t == tag || t.startsWith('$tag:'))) {
-              current.add(id);
+              verifiedInstalled.add(id);
             }
           }
-          await _prefs.setInstalledModels(current);
         }
       }
       client.close();
     } on Object {
-      // Ollama daemon not reachable locally; rely on persisted installed state.
+      // Ollama daemon not running; rely on verified on-device .gguf files.
     }
-    return current;
+
+    await _prefs.setInstalledModels(verifiedInstalled);
+    return verifiedInstalled;
   }
 
-  /// Installs [modelId] via Ollama `POST /api/pull` (or local model registry
-  /// fallback when the daemon is offline) and updates [PreferencesService].
+  /// Downloads and installs [modelId] directly from its HuggingFace `.gguf`
+  /// `downloadUrl` onto device storage (or via Ollama `/api/pull` if a local
+  /// daemon is used) and updates [PreferencesService].
   Future<bool> installModel(String modelId) async {
-    if (_prefs.isModelInstalled(modelId)) {
+    if (_simulateInstallForTest) {
+      if (_prefs.isModelInstalled(modelId)) return true;
+      installingModelIdNotifier.value = modelId;
+      installProgressNotifier.value = 0.25;
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        installProgressNotifier.value = 1.0;
+        await _prefs.markModelInstalled(modelId);
+        return true;
+      } finally {
+        installingModelIdNotifier.value = null;
+        installProgressNotifier.value = null;
+      }
+    }
+
+    if (await isGgufFileDownloaded(modelId)) {
+      await _prefs.markModelInstalled(modelId);
       return true;
     }
 
     final config = AiModelConfig.resolve(selectedId: modelId);
     installingModelIdNotifier.value = modelId;
-    installProgressNotifier.value = 0.05;
+    installProgressNotifier.value = 0.01;
 
     try {
-      final pulledRemotely = await _tryPullFromOllama(config.ollamaTag);
-      if (!pulledRemotely) {
-        // Chunked local provisioning progression when Ollama daemon is offline
-        for (final step in const [0.25, 0.55, 0.85, 1.0]) {
-          await Future<void>.delayed(const Duration(milliseconds: 80));
-          installProgressNotifier.value = step;
-        }
+      // Primary: Download the actual .gguf file from config.downloadUrl
+      final targetFile = await getModelFile(modelId);
+      final downloaded = await _downloadGgufFromUrl(
+        url: config.downloadUrl,
+        targetFile: targetFile,
+      );
+
+      if (downloaded) {
+        await _prefs.markModelInstalled(modelId);
+        return true;
       }
-      await _prefs.markModelInstalled(modelId);
-      return true;
+
+      // Secondary fallback: if user is running a local Ollama daemon without direct HF access
+      final pulledFromOllama = await _tryPullFromOllama(config.ollamaTag);
+      if (pulledFromOllama) {
+        await _prefs.markModelInstalled(modelId);
+        return true;
+      }
+
+      return false;
     } on Object {
       return false;
     } finally {
       installingModelIdNotifier.value = null;
       installProgressNotifier.value = null;
+    }
+  }
+
+  /// Streams the `.gguf` binary from [url] (following HuggingFace CDN redirects)
+  /// into `[targetFile].part` and atomically renames it to [targetFile].
+  Future<bool> _downloadGgufFromUrl({
+    required String url,
+    required File targetFile,
+  }) async {
+    final partFile = File('${targetFile.path}.part');
+    IOSink? sink;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
+
+    try {
+      if (await partFile.exists()) {
+        await partFile.delete();
+      }
+
+      var currentUri = Uri.parse(url);
+      HttpClientResponse? response;
+
+      for (var redirects = 0; redirects < 8; redirects++) {
+        final request = await client.getUrl(currentUri);
+        request.followRedirects = false;
+        request.headers.set(
+          HttpHeaders.userAgentHeader,
+          'Confidants-App/1.0 (Flutter; llamadart)',
+        );
+        final candidate = await request.close();
+
+        if (candidate.statusCode == HttpStatus.movedPermanently ||
+            candidate.statusCode == HttpStatus.found ||
+            candidate.statusCode == HttpStatus.seeOther ||
+            candidate.statusCode == HttpStatus.temporaryRedirect ||
+            candidate.statusCode == HttpStatus.permanentRedirect) {
+          final location =
+              candidate.headers.value(HttpHeaders.locationHeader);
+          await candidate.drain<void>();
+          if (location == null || location.isEmpty) {
+            return false;
+          }
+          currentUri = currentUri.resolve(location);
+          continue;
+        }
+
+        response = candidate;
+        break;
+      }
+
+      if (response == null || response.statusCode != HttpStatus.ok) {
+        return false;
+      }
+
+      final totalBytes = response.contentLength;
+      var receivedBytes = 0;
+      sink = partFile.openWrite();
+
+      await for (final chunk in response) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
+        if (totalBytes > 0) {
+          installProgressNotifier.value =
+              (receivedBytes / totalBytes).clamp(0.01, 0.99);
+        } else {
+          // Indeterminate progress ramp when Content-Length is omitted
+          final mb = receivedBytes / (1024 * 1024);
+          installProgressNotifier.value = (mb / 500.0).clamp(0.05, 0.95);
+        }
+      }
+
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (receivedBytes < 1024) {
+        if (await partFile.exists()) await partFile.delete();
+        return false;
+      }
+
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+      await partFile.rename(targetFile.path);
+      installProgressNotifier.value = 1.0;
+      return true;
+    } on Object {
+      try {
+        await sink?.close();
+      } on Object {
+        // Ignore close error on cleanup
+      }
+      try {
+        if (await partFile.exists()) {
+          await partFile.delete();
+        }
+      } on Object {
+        // Ignore delete error on cleanup
+      }
+      return false;
+    } finally {
+      client.close();
     }
   }
 
@@ -162,9 +366,29 @@ class OllamaService {
     }
   }
 
-  /// Deletes [modelId] via Ollama `DELETE /api/delete` and removes it from
-  /// [PreferencesService].
+  /// Deletes [modelId] from device storage (`.gguf` file), unloads its
+  /// [LlamaEngine] if currently active, sends `DELETE /api/delete` to Ollama if
+  /// reachable, and removes it from [PreferencesService].
   Future<bool> deleteModel(String modelId) async {
+    if (_loadedModelId == modelId) {
+      await _disposeEngine();
+    }
+
+    if (!_simulateInstallForTest) {
+      try {
+        final file = await getModelFile(modelId);
+        if (await file.exists()) {
+          await file.delete();
+        }
+        final partFile = File('${file.path}.part');
+        if (await partFile.exists()) {
+          await partFile.delete();
+        }
+      } on Object {
+        // Continue removing from preferences even if file cleanup had an OS lock.
+      }
+    }
+
     final config = AiModelConfig.resolve(selectedId: modelId);
     try {
       final client = HttpClient()
@@ -178,14 +402,160 @@ class OllamaService {
     } on Object {
       // Proceed with local uninstallation even if daemon is unreachable.
     }
+
     await _prefs.markModelDeleted(modelId);
     return true;
   }
 
-  /// Sends a chat completion request to Ollama `/api/chat` with tool-calling
-  /// support. Returns `null` if the local Ollama daemon is unreachable so
-  /// [AiService] can fall back to local tool execution.
+  Future<void> _disposeEngine() async {
+    final prev = _engine;
+    _engine = null;
+    _loadedModelId = null;
+    if (prev != null) {
+      try {
+        await prev.dispose();
+      } on Object {
+        // Ignore disposal error.
+      }
+    }
+  }
+
+  /// Ensures the on-device `LlamaEngine` is loaded with the `.gguf` file for
+  /// [model]. Supports all 5 models (`SmolLM2 360M`, `Qwen 2.5 0.5B`,
+  /// `Llama 3.2 1B`, `Qwen 2.5 1.5B`, `Llama 3.2 3B`).
+  Future<LlamaEngine?> _ensureOnDeviceEngineLoaded(AiModelConfig model) async {
+    if (_engine != null && _loadedModelId == model.id && _engine!.isReady) {
+      return _engine;
+    }
+
+    await _disposeEngine();
+
+    final modelFile = await getModelFile(model.id);
+    if (!await modelFile.exists()) return null;
+
+    final engine = await LlamaEngine.load(
+      LlamaModel(ModelSource.path(modelFile.path)),
+      params: const ModelParams(contextSize: 4096),
+    );
+    _engine = engine;
+    _loadedModelId = model.id;
+    return engine;
+  }
+
+  /// Runs inference with tool-calling support:
+  /// 1. First attempts on-device GGUF inference via `llamadart` ([LlamaEngine])
+  ///    using the downloaded `.gguf` file for [model] (works for all 5 models).
+  /// 2. Next attempts local Ollama HTTP `/api/chat` if an Ollama daemon is running.
+  /// 3. Returns `null` if neither is available so [AiService] can fall back.
   Future<String?> chatWithTools({
+    required AiModelConfig model,
+    required List<Map<String, dynamic>> messages,
+    required List<Map<String, dynamic>> tools,
+    required Future<String> Function(String name, Map<String, dynamic> args)
+        onToolCall,
+  }) async {
+    // 1. On-device GGUF inference via llamadart if the model's .gguf file is installed
+    if (!_simulateInstallForTest && await isGgufFileDownloaded(model.id)) {
+      final localReply = await _runOnDeviceLlamaDart(
+        model: model,
+        messages: messages,
+        onToolCall: onToolCall,
+      );
+      if (localReply != null && localReply.isNotEmpty) {
+        return localReply;
+      }
+    }
+
+    // 2. External Ollama HTTP daemon (/api/chat) if reachable
+    return _runOllamaDaemonChat(
+      model: model,
+      messages: messages,
+      tools: tools,
+      onToolCall: onToolCall,
+    );
+  }
+
+  Future<String?> _runOnDeviceLlamaDart({
+    required AiModelConfig model,
+    required List<Map<String, dynamic>> messages,
+    required Future<String> Function(String name, Map<String, dynamic> args)
+        onToolCall,
+  }) async {
+    try {
+      final engine = await _ensureOnDeviceEngineLoaded(model);
+      if (engine == null) return null;
+
+      String systemPrompt = '';
+      String userQuery = '';
+      for (final m in messages) {
+        final role = m['role'] as String? ?? '';
+        final content = m['content'] as String? ?? '';
+        if (role == 'system') {
+          systemPrompt = content;
+        } else if (role == 'user') {
+          userQuery = content;
+        }
+      }
+      if (userQuery.isEmpty) return null;
+
+      // Pre-execute SQLite & JSON tools for the query so even compact models
+      // (like SmolLM2 360M or Qwen 0.5B) have exact tool results in context.
+      final preQueriedSqlite =
+          await onToolCall('query_sqlite_confidants', {'query': userQuery});
+      final preQueriedJson =
+          await onToolCall('query_json_context_chunks', {'keyword': userQuery});
+
+      final enrichedSystemPrompt =
+          '$systemPrompt\n\n'
+          'Tool Results (SQLite): $preQueriedSqlite\n'
+          'Tool Results (JSON Chunks): $preQueriedJson\n'
+          'Answer the user concisely and accurately based on the Confidant records above.';
+
+      final session = ChatSession(
+        engine,
+        maxContextTokens: 4096,
+        systemPrompt: enrichedSystemPrompt,
+      );
+
+      final capabilities = await engine.capabilities;
+      const genParams = GenerationParams(
+        maxTokens: 384,
+        temp: 0.3,
+      );
+
+      // Try native tool-calling loop first when supported by the model & runtime
+      if (capabilities.supportsToolCalling) {
+        try {
+          final llamaTools = AiToolsService.instance.buildLlamaDartTools();
+          final loopResult = await session.sendWithTools(
+            userQuery,
+            tools: llamaTools,
+            maxRounds: 3,
+            params: genParams,
+          );
+          final text = loopResult.completion.text.trim();
+          if (text.isNotEmpty) {
+            return text;
+          }
+        } on Object {
+          session.reset(keepSystemPrompt: true);
+        }
+      }
+
+      // Direct generation with tool context (ensures all 5 models including
+      // SmolLM2 360M and Qwen 0.5B always produce a natural language reply)
+      final completion = await session.send(
+        userQuery,
+        params: genParams,
+      );
+      final reply = completion.text.trim();
+      return reply.isNotEmpty ? reply : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<String?> _runOllamaDaemonChat({
     required AiModelConfig model,
     required List<Map<String, dynamic>> messages,
     required List<Map<String, dynamic>> tools,

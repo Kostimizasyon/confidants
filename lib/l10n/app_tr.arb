@@ -251,7 +251,7 @@
   "aiModelDeleteButton": "Modeli Sil",
   "aiModelInstalledBadge": "Yüklü",
   "aiModelNotInstalledBadge": "Yüklü Değil",
-  "aiModelInstallingLabel": "Ollama ile yükleniyor... %{percent}",
+  "aiModelInstallingLabel": "Model indiriliyor... %{percent}",
   "@aiModelInstallingLabel": {
     "placeholders": {
       "percent": { "type": "int" }
@@ -270,6 +270,7 @@
   "keepOldModelButton": "İkisini de Tut",
   "deleteOldModelButton": "Eski Modeli Sil",
   "aiModelInstalledToast": "Model yüklendi!",
+  "aiModelInstallFailedToast": "Model indirilemedi!",
   "aiModelDeletedToast": "Model silindi!",
   "aiModelAlreadyInstalledToast": "Model zaten yüklü — aktif model değiştirildi!"
 }

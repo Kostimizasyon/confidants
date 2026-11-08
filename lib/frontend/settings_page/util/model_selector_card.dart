@@ -194,7 +194,7 @@ class ModelSelectorCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        modelConfig.ollamaTag,
+                        modelConfig.defaultFileName,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: secondaryColor,
                         ),

@@ -5,16 +5,18 @@ class ContactService {
   static final ContactService instance = ContactService();
 
   Future<bool> requestContactPermission() async {
-    return FlutterContacts.requestPermission(readonly: true);
+    final status =
+        await FlutterContacts.permissions.request(PermissionType.read);
+    return status == PermissionStatus.granted ||
+        status == PermissionStatus.limited;
   }
 
   Future<List<ContactItem>> fetchDeviceContacts() async {
     final hasPermission = await requestContactPermission();
     if (!hasPermission) return const [];
 
-    final contacts = await FlutterContacts.getContacts(
-      withProperties: true,
-      withPhoto: false,
+    final contacts = await FlutterContacts.getAll(
+      properties: {ContactProperty.name, ContactProperty.phone, ContactProperty.email},
     );
 
     final items = <ContactItem>[];
@@ -23,8 +25,8 @@ class ContactService {
       final primaryPhone = contact.phones.first.number.trim();
       if (primaryPhone.isEmpty) continue;
 
-      final displayName = contact.displayName.trim().isNotEmpty
-          ? contact.displayName.trim()
+      final displayName = (contact.displayName ?? '').trim().isNotEmpty
+          ? contact.displayName!.trim()
           : primaryPhone;
       final primaryEmail = contact.emails.isNotEmpty
           ? contact.emails.first.address.trim()
@@ -51,31 +53,33 @@ class ContactService {
     String? notes,
   }) async {
     try {
-      final hasPermission =
-          await FlutterContacts.requestPermission(readonly: false);
-      if (!hasPermission) return false;
+      final status =
+          await FlutterContacts.permissions.request(PermissionType.readWrite);
+      if (status != PermissionStatus.granted) return false;
 
       final trimmedName = name.trim();
-      final contact = Contact();
       final lastSpace = trimmedName.lastIndexOf(' ');
-      if (lastSpace > 0) {
-        contact.name.first = trimmedName.substring(0, lastSpace);
-        contact.name.last = trimmedName.substring(lastSpace + 1);
-      } else {
-        contact.name.first = trimmedName;
-      }
+      final contactName = lastSpace > 0
+          ? Name(
+              first: trimmedName.substring(0, lastSpace),
+              last: trimmedName.substring(lastSpace + 1),
+            )
+          : Name(first: trimmedName);
 
-      if (phoneNumber.trim().isNotEmpty) {
-        contact.phones = [Phone(phoneNumber.trim())];
-      }
-      if (email != null && email.trim().isNotEmpty) {
-        contact.emails = [Email(email.trim())];
-      }
-      if (notes != null && notes.trim().isNotEmpty) {
-        contact.notes = [Note(notes.trim())];
-      }
+      final contact = Contact(
+        name: contactName,
+        phones: phoneNumber.trim().isNotEmpty
+            ? [Phone(number: phoneNumber.trim())]
+            : const [],
+        emails: (email != null && email.trim().isNotEmpty)
+            ? [Email(address: email.trim())]
+            : const [],
+        notes: (notes != null && notes.trim().isNotEmpty)
+            ? [Note(note: notes.trim())]
+            : const [],
+      );
 
-      await contact.insert();
+      await FlutterContacts.create(contact);
       return true;
     } catch (_) {
       return false;

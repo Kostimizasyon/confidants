@@ -635,7 +635,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String aiModelInstallingLabel(int percent) {
-    return 'Ollama ile yükleniyor... %$percent';
+    return 'Model indiriliyor... %$percent';
   }
 
   @override
@@ -664,6 +664,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get aiModelInstalledToast => 'Model yüklendi!';
+
+  @override
+  String get aiModelInstallFailedToast => 'Model indirilemedi!';
 
   @override
   String get aiModelDeletedToast => 'Model silindi!';

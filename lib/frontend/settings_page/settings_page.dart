@@ -143,6 +143,11 @@ class _SettingsPageState extends State<SettingsPage> {
         l10n.aiModelInstalledToast,
         icon: LucideIcons.download,
       );
+    } else {
+      ProteinBar.fail(
+        context,
+        l10n.aiModelInstallFailedToast,
+      );
     }
   }
 

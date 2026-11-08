@@ -1019,7 +1019,7 @@ abstract class AppLocalizations {
   /// No description provided for @birthdayStoredHint.
   ///
   /// In en, this message translates to:
-  /// **'ISO 8601 date stored locally'**
+  /// **'e.g. 15041998 or 1998-04-15'**
   String get birthdayStoredHint;
 
   /// No description provided for @saveProfileButton.
@@ -1255,6 +1255,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model installed!'**
   String get aiModelInstalledToast;
+
+  /// No description provided for @aiModelInstallFailedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Model download failed!'**
+  String get aiModelInstallFailedToast;
 
   /// No description provided for @aiModelDeletedToast.
   ///
