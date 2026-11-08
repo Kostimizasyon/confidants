@@ -33,3 +33,20 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes:
+        runtimes:
+          - llama_cpp
+      llamadart_native_backends:
+        platforms:
+          android-arm64:
+            backends:
+              - cpu
+            cpu_profile: compact
+          android-x64:
+            backends:
+              - cpu
+
