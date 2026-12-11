@@ -1239,7 +1239,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifiWarningBody.
   ///
   /// In en, this message translates to:
-  /// **'You are not connected to Wi-Fi. Downloading an AI model may consume significant mobile data. Do you want to continue?'**
+  /// **'You\'re currently on mobile data. Downloading this AI model may use a large amount of data. Would you like to continue?'**
   String get wifiWarningBody;
 
   /// No description provided for @wifiWarningConfirm.
