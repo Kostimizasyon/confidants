@@ -337,5 +337,57 @@
   "memoirInteractionsHeading": "Etkileşimler",
   "memoirEmptyDayTitle": "Memoir kaydınız için hazır",
   "memoirEmptyDaySubtitle": "Bugüne dair düşüncelerinizi, anılarınızı ve kişileri kaydedin.",
-  "memoirOpenScoreSheetTooltip": "Aylık puan tablosunu aç"
+  "memoirOpenScoreSheetTooltip": "Aylık puan tablosunu aç",
+  "memoirWriteMode": "Yaz",
+  "memoirPreviewMode": "Önizle",
+  "memoirEditorHint": "Memoir kaydınızı Markdown ile yazın... **kalın**, *italik* veya bir Confidant etiketlemek için @ kullanın.",
+  "memoirDraftSaved": "Kaydedildi",
+  "memoirDraftSaving": "Kaydediliyor...",
+  "memoirPreviewEmptyHint": "Henüz önizlenecek bir içerik yok. Başlamak için Yaz moduna geçin.",
+  "memoirFmtBoldTooltip": "Kalın",
+  "memoirFmtItalicTooltip": "İtalik",
+  "memoirFmtHeadingTooltip": "Başlık",
+  "memoirFmtBulletTooltip": "Madde işareti",
+  "memoirFmtQuoteTooltip": "Alıntı",
+  "memoirFmtStrikeTooltip": "Üstü çizili",
+  "memoirFmtMentionTooltip": "Confidant Etiketle",
+  "memoirShareTooltip": ".md Dışa Aktar / Paylaş",
+  "memoirShareEmptyToast": "Bu Memoir kaydını dışa aktarmadan önce bir şeyler yazın.",
+  "memoirShareFailedToast": "Memoir dosyası paylaşılamadı.",
+  "memoirShareSubject": "Memoir — {date}",
+  "@memoirShareSubject": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "memoirFinalizeButton": "Tamamla",
+  "memoirFinalizeEmptyToast": "Tamamlamadan önce bir kayıt yazın.",
+  "memoirInteractionMapTitle": "Etkileşim Haritası",
+  "memoirInteractionMapSubtitle": "İsteğe bağlı — bugün görüştüğünüz kişiler hakkında kısa notlar ekleyin veya doğrudan puanlamaya geçin.",
+  "memoirInteractionMapEmpty": "Kaydınızda tespit edilen bir Confidant yok. Manuel olarak kişi ekleyebilir veya bu adımı atlayabilirsiniz.",
+  "memoirInteractionNoteHint": "Bu kişi hakkındaki düşünceleriniz veya notunuz...",
+  "memoirInteractionConfidantTag": "Confidant",
+  "memoirAddPersonButton": "Kişi Ekle",
+  "memoirAddPersonDialogTitle": "Haritaya Kişi Ekle",
+  "memoirAddPersonCustomHint": "Veya özel bir isim yazın...",
+  "memoirAddPersonConfirm": "Ekle",
+  "memoirSkipButton": "Atla",
+  "memoirContinueButton": "Devam Et",
+  "memoirBackButton": "Geri",
+  "memoirScoreStepTitle": "Gününüzü Puanlayın",
+  "memoirScoreStepSubtitle": "Bu günü değerlendirmek için 0 ile 100 arasında bir tam sayı girin.",
+  "memoirScoreInputHint": "0–100",
+  "memoirScoreOutOfSuffix": "/ 100",
+  "memoirScoreValidationError": "0 ile 100 arasında bir sayı girin.",
+  "memoirReviewLockButton": "İncele ve Kilitle",
+  "memoirLockWarningTitle": "Bu Memoir Kalıcı Olarak Kilitlensin mi?",
+  "memoirLockWarningBody": "Tamamlandıktan sonra bu günün Memoir kaydı, puanı ve etkileşimleri kalıcı olarak kilitlenir ve düzenlenemez.",
+  "memoirLockSummaryInteractions": "{count, plural, =0{Etkileşim eklenmedi} =1{1 kişi notu eklendi} other{{count} kişi notu eklendi}}",
+  "@memoirLockSummaryInteractions": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirLockConfirmButton": "Tamamla ve Kilitle",
+  "memoirFinalizedToast": "Memoir tamamlandı ve kilitlendi!"
 }

@@ -1,12 +1,19 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data_models/memoir_entry.dart';
+import '../../data_models/user_profile.dart';
+import '../../services/database_helper.dart';
 import '../../services/memoir_service.dart';
+import '../profiles_page/profile_detail_page.dart';
 import '../theme/app_colors.dart';
 import '../util/custom_app_bar.dart';
 import '../util/l10n_extensions.dart';
+import '../util/proteinbar.dart';
 import 'util/memoir_calendar.dart';
+import 'util/memoir_entry_view.dart';
+import 'util/memoir_finalize_sheet.dart';
 
 /// Active navigation level inside [MemoirPage].
 enum MemoirViewMode {
@@ -24,6 +31,9 @@ class MemoirPage extends StatefulWidget {
 
 class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   final MemoirService _service = MemoirService.instance;
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final GlobalKey<MemoirEntryViewState> _entryViewKey =
+      GlobalKey<MemoirEntryViewState>();
 
   late DateTime _today;
   late DateTime _selectedDate;
@@ -36,6 +46,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   bool _isLoadingMonth = false;
   MemoirEntry? _activeEntry;
   Map<String, MemoirEntry> _monthEntries = const <String, MemoirEntry>{};
+  List<UserProfile> _contacts = const <UserProfile>[];
 
   DateTime get _effectiveToday {
     final raw = _service.today;
@@ -47,6 +58,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _service.revision.addListener(_onServiceRevisionChanged);
+    _dbHelper.revision.addListener(_loadContacts);
 
     _today = _effectiveToday;
     _selectedDate = _today;
@@ -65,6 +77,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _service.revision.removeListener(_onServiceRevisionChanged);
+    _dbHelper.revision.removeListener(_loadContacts);
     super.dispose();
   }
 
@@ -92,19 +105,34 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           });
         }
       } catch (_) {
-        // Ignore transient DB errors during startup; day/month loads below recover.
+        // Ignore transient DB errors during startup; loads below recover.
       }
     }
 
     await Future.wait<void>([
       _loadSelectedEntry(),
       _loadMonthSummaries(),
+      _loadContacts(),
     ]);
   }
 
   void _onServiceRevisionChanged() {
-    _loadSelectedEntry();
     _loadMonthSummaries();
+    // Only reload the active day if it is finalized or not currently being typed into.
+    if (_viewMode != MemoirViewMode.dayEntry ||
+        (_activeEntry?.isFinalized ?? false)) {
+      _loadSelectedEntry();
+    }
+  }
+
+  Future<void> _loadContacts() async {
+    try {
+      final profiles = await _dbHelper.getAllProfiles();
+      if (!mounted) return;
+      setState(() => _contacts = profiles);
+    } catch (_) {
+      // Non-fatal: @ autocomplete & scan degrade cleanly to empty list.
+    }
   }
 
   Future<void> _loadSelectedEntry() async {
@@ -141,6 +169,131 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _flushActiveDraftIfNeeded() async {
+    if (_viewMode == MemoirViewMode.dayEntry) {
+      await _entryViewKey.currentState?.flushPendingSave();
+    }
+  }
+
+  Future<void> _handleSaveDraft(String bodyMarkdown) async {
+    final saved = await _service.saveDraft(
+      date: _selectedDate,
+      bodyMarkdown: bodyMarkdown,
+      interactions: _activeEntry?.interactions ?? const <MemoirInteraction>[],
+    );
+    if (!mounted) return;
+    setState(() {
+      _activeEntry = saved;
+    });
+  }
+
+  Future<void> _handleFinalizeRequested(
+    String bodyMarkdown,
+    List<MemoirInteraction> explicitMentions,
+  ) async {
+    final l10n = context.l10n;
+    if (bodyMarkdown.trim().isEmpty) {
+      ProteinBar.fail(context, l10n.memoirFinalizeEmptyToast);
+      return;
+    }
+
+    final detected = MemoirService.scanContactsInMarkdown(
+      bodyMarkdown: bodyMarkdown,
+      profiles: _contacts,
+      explicitMentions: explicitMentions,
+    );
+
+    final result = await MemoirFinalizeSheet.show(
+      context,
+      initialInteractions: detected,
+      allProfiles: _contacts,
+    );
+    if (result == null || !mounted) return;
+
+    final finalized = await _service.finalizeEntry(
+      date: _selectedDate,
+      bodyMarkdown: bodyMarkdown,
+      score: result.score,
+      interactions: result.interactions,
+    );
+    if (!mounted) return;
+
+    ProteinBar.success(
+      context,
+      l10n.memoirFinalizedToast,
+      icon: LucideIcons.lock,
+    );
+
+    final finalizedToday = _selectedDate.year == _today.year &&
+        _selectedDate.month == _today.month &&
+        _selectedDate.day == _today.day;
+
+    setState(() {
+      _activeEntry = finalized;
+      if (finalizedToday) {
+        _focusedYear = _today.year;
+        _focusedMonth = _today.month;
+        _viewMode = MemoirViewMode.monthScoreSheet;
+      }
+    });
+    await _loadMonthSummaries();
+  }
+
+  Future<void> _handleShareEntry() async {
+    final l10n = context.l10n;
+    await _flushActiveDraftIfNeeded();
+    if (!mounted) return;
+
+    var entry = _activeEntry;
+    final editorText = _entryViewKey.currentState?.currentMarkdown ?? '';
+    if (entry != null &&
+        !entry.isFinalized &&
+        editorText.trim().isNotEmpty &&
+        (entry.bodyMarkdown != editorText || !File(entry.filePath).existsSync())) {
+      entry = await _service.saveDraft(
+        date: _selectedDate,
+        bodyMarkdown: editorText,
+        interactions: entry.interactions,
+      );
+      if (mounted) {
+        setState(() => _activeEntry = entry);
+      }
+    }
+
+    if (entry == null || entry.bodyMarkdown.trim().isEmpty) {
+      if (!mounted) return;
+      ProteinBar.fail(context, l10n.memoirShareEmptyToast);
+      return;
+    }
+
+    final file = File(entry.filePath);
+    if (!file.existsSync()) {
+      if (!mounted) return;
+      ProteinBar.fail(context, l10n.memoirShareEmptyToast);
+      return;
+    }
+
+    try {
+      await _service.shareEntryFile(
+        file,
+        subject: l10n.memoirShareSubject(entry.dateKey),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ProteinBar.fail(context, l10n.memoirShareFailedToast);
+    }
+  }
+
+  Future<void> _handleContactTapped(int profileId) async {
+    final profile = await _dbHelper.getProfileById(profileId);
+    if (profile == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileDetailPage.edit(profile: profile),
+      ),
+    );
+  }
+
   // ---- Navigation bounds & arrow handlers ----
 
   bool get _canGoPrev {
@@ -168,11 +321,13 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     }
   }
 
-  void _handlePrevArrow() {
+  Future<void> _handlePrevArrow() async {
     if (!_canGoPrev) return;
     _userChangedMode = true;
     switch (_viewMode) {
       case MemoirViewMode.dayEntry:
+        await _flushActiveDraftIfNeeded();
+        if (!mounted) return;
         final prev = DateTime(
           _selectedDate.year,
           _selectedDate.month,
@@ -184,7 +339,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = prev.year;
           _focusedMonth = prev.month;
         });
-        _loadSelectedEntry();
+        await _loadSelectedEntry();
         break;
       case MemoirViewMode.monthScoreSheet:
         final prevMonthDate = DateTime(_focusedYear, _focusedMonth - 1, 1);
@@ -192,7 +347,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = prevMonthDate.year;
           _focusedMonth = prevMonthDate.month;
         });
-        _loadMonthSummaries();
+        await _loadMonthSummaries();
         break;
       case MemoirViewMode.yearMonthsGrid:
         setState(() {
@@ -202,11 +357,13 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     }
   }
 
-  void _handleNextArrow() {
+  Future<void> _handleNextArrow() async {
     if (!_canGoNext) return;
     _userChangedMode = true;
     switch (_viewMode) {
       case MemoirViewMode.dayEntry:
+        await _flushActiveDraftIfNeeded();
+        if (!mounted) return;
         final next = DateTime(
           _selectedDate.year,
           _selectedDate.month,
@@ -218,7 +375,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = next.year;
           _focusedMonth = next.month;
         });
-        _loadSelectedEntry();
+        await _loadSelectedEntry();
         break;
       case MemoirViewMode.monthScoreSheet:
         final nextMonthDate = DateTime(_focusedYear, _focusedMonth + 1, 1);
@@ -226,7 +383,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = nextMonthDate.year;
           _focusedMonth = nextMonthDate.month;
         });
-        _loadMonthSummaries();
+        await _loadMonthSummaries();
         break;
       case MemoirViewMode.yearMonthsGrid:
         setState(() {
@@ -236,16 +393,18 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     }
   }
 
-  void _handlePillTap() {
+  Future<void> _handlePillTap() async {
     _userChangedMode = true;
     switch (_viewMode) {
       case MemoirViewMode.dayEntry:
+        await _flushActiveDraftIfNeeded();
+        if (!mounted) return;
         setState(() {
           _focusedYear = _selectedDate.year;
           _focusedMonth = _selectedDate.month;
           _viewMode = MemoirViewMode.monthScoreSheet;
         });
-        _loadMonthSummaries();
+        await _loadMonthSummaries();
         break;
       case MemoirViewMode.monthScoreSheet:
         setState(() {
@@ -253,7 +412,6 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
         });
         break;
       case MemoirViewMode.yearMonthsGrid:
-        // Clamp focused month into valid bounds for _focusedYear before returning.
         var clampedMonth = _focusedMonth;
         if (_focusedYear == MemoirEntry.minDate.year &&
             clampedMonth < MemoirEntry.minDate.month) {
@@ -266,7 +424,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedMonth = clampedMonth;
           _viewMode = MemoirViewMode.monthScoreSheet;
         });
-        _loadMonthSummaries();
+        await _loadMonthSummaries();
         break;
     }
   }
@@ -332,6 +490,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final surfaceColor =
@@ -359,6 +518,15 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           disabledColor: secondaryColor.withValues(alpha: 0.35),
           mode: _viewMode,
         ),
+        actions: [
+          if (_viewMode == MemoirViewMode.dayEntry)
+            IconButton(
+              key: const ValueKey('memoir_share_button'),
+              tooltip: l10n.memoirShareTooltip,
+              onPressed: _handleShareEntry,
+              icon: Icon(LucideIcons.share2, size: 20, color: fgColor),
+            ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -400,14 +568,17 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
         );
       case MemoirViewMode.dayEntry:
         return KeyedSubtree(
-          key: ValueKey(
-            'memoir_day_view_${MemoirEntry.formatDateKey(_selectedDate)}',
-          ),
-          child: _MemoirDayShell(
+          key: const ValueKey('memoir_day_view'),
+          child: MemoirEntryView(
+            key: _entryViewKey,
             date: _selectedDate,
             today: _today,
             entry: _activeEntry,
             isLoading: _isLoadingEntry,
+            contacts: _contacts,
+            onSaveDraft: _handleSaveDraft,
+            onFinalizeRequested: _handleFinalizeRequested,
+            onContactTapped: _handleContactTapped,
           ),
         );
     }
@@ -519,231 +690,6 @@ class _MemoirTopDateBar extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Day entry preview shell (replaced by the unified Markdown editor / locked
-/// viewer widget in Chunk 3).
-class _MemoirDayShell extends StatelessWidget {
-  final DateTime date;
-  final DateTime today;
-  final MemoirEntry? entry;
-  final bool isLoading;
-
-  const _MemoirDayShell({
-    required this.date,
-    required this.today,
-    required this.entry,
-    required this.isLoading,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceColor =
-        isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
-    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final secondaryColor =
-        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-
-    if (isLoading) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-    }
-
-    final isToday = date.year == today.year &&
-        date.month == today.month &&
-        date.day == today.day;
-    final current = entry;
-    final isFinalized = current != null && current.isFinalized;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (isToday) ...[
-                      _DayBadge(
-                        icon: LucideIcons.calendarCheck,
-                        label: l10n.memoirTodayBadge,
-                        color: isDark
-                            ? AppColors.accentHighlight
-                            : AppColors.primaryDarkBlue,
-                        isDark: isDark,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    if (isFinalized && current.score != null) ...[
-                      _DayBadge(
-                        icon: LucideIcons.lock,
-                        label: l10n.memoirScoreOutOfHundred(current.score!),
-                        color: AppColors.memoirScoreColor(current.score!),
-                        isDark: isDark,
-                        useScoreForeground: true,
-                      ),
-                      const SizedBox(width: 8),
-                      _DayBadge(
-                        icon: LucideIcons.shieldCheck,
-                        label: l10n.memoirLockedBadge,
-                        color: secondaryColor,
-                        isDark: isDark,
-                      ),
-                    ] else if (current != null &&
-                        current.bodyMarkdown.trim().isNotEmpty) ...[
-                      _DayBadge(
-                        icon: LucideIcons.filePenLine,
-                        label: l10n.memoirDraftBadge,
-                        color: secondaryColor,
-                        isDark: isDark,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (current != null && current.bodyMarkdown.trim().isNotEmpty)
-                  Text(
-                    current.bodyMarkdown,
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
-                  )
-                else ...[
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 28),
-                      child: Column(
-                        children: [
-                          Icon(
-                            LucideIcons.bookOpen,
-                            size: 36,
-                            color: secondaryColor.withValues(alpha: 0.65),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.memoirEmptyDayTitle,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.memoirEmptyDaySubtitle,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: secondaryColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (current != null && current.interactions.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                l10n.memoirInteractionsHeading,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: secondaryColor,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            for (final interaction in current.interactions)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      interaction.personName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (interaction.note.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        interaction.note,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondaryColor,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _DayBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final bool isDark;
-  final bool useScoreForeground;
-
-  const _DayBadge({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.isDark,
-    this.useScoreForeground = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = useScoreForeground
-        ? AppColors.memoirScoreForeground(color, isDark: isDark)
-        : color;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.2 : 0.14),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.55)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ],
-      ),
     );
   }
 }

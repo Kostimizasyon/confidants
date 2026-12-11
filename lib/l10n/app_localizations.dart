@@ -1469,6 +1469,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open monthly score sheet'**
   String get memoirOpenScoreSheetTooltip;
+
+  /// No description provided for @memoirWriteMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get memoirWriteMode;
+
+  /// No description provided for @memoirPreviewMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get memoirPreviewMode;
+
+  /// No description provided for @memoirEditorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your Memoir in Markdown... Use **bold**, *italic*, or @ to tag a Confidant.'**
+  String get memoirEditorHint;
+
+  /// No description provided for @memoirDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get memoirDraftSaved;
+
+  /// No description provided for @memoirDraftSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get memoirDraftSaving;
+
+  /// No description provided for @memoirPreviewEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to preview yet. Switch to Write to begin.'**
+  String get memoirPreviewEmptyHint;
+
+  /// No description provided for @memoirFmtBoldTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get memoirFmtBoldTooltip;
+
+  /// No description provided for @memoirFmtItalicTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Italic'**
+  String get memoirFmtItalicTooltip;
+
+  /// No description provided for @memoirFmtHeadingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading'**
+  String get memoirFmtHeadingTooltip;
+
+  /// No description provided for @memoirFmtBulletTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Bullet list'**
+  String get memoirFmtBulletTooltip;
+
+  /// No description provided for @memoirFmtQuoteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote'**
+  String get memoirFmtQuoteTooltip;
+
+  /// No description provided for @memoirFmtStrikeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Strikethrough'**
+  String get memoirFmtStrikeTooltip;
+
+  /// No description provided for @memoirFmtMentionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Confidant'**
+  String get memoirFmtMentionTooltip;
+
+  /// No description provided for @memoirShareTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export / Share .md'**
+  String get memoirShareTooltip;
+
+  /// No description provided for @memoirShareEmptyToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Write something before exporting this Memoir.'**
+  String get memoirShareEmptyToast;
+
+  /// No description provided for @memoirShareFailedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share Memoir file.'**
+  String get memoirShareFailedToast;
+
+  /// No description provided for @memoirShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir — {date}'**
+  String memoirShareSubject(String date);
+
+  /// No description provided for @memoirFinalizeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalize'**
+  String get memoirFinalizeButton;
+
+  /// No description provided for @memoirFinalizeEmptyToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Write an entry before finalizing.'**
+  String get memoirFinalizeEmptyToast;
+
+  /// No description provided for @memoirInteractionMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interaction Map'**
+  String get memoirInteractionMapTitle;
+
+  /// No description provided for @memoirInteractionMapSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional — add brief reflections about people from this day, or skip straight to scoring.'**
+  String get memoirInteractionMapSubtitle;
+
+  /// No description provided for @memoirInteractionMapEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No Confidants detected in your entry. Add someone manually or skip this step.'**
+  String get memoirInteractionMapEmpty;
+
+  /// No description provided for @memoirInteractionNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Thoughts or reflection about this person...'**
+  String get memoirInteractionNoteHint;
+
+  /// No description provided for @memoirInteractionConfidantTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidant'**
+  String get memoirInteractionConfidantTag;
+
+  /// No description provided for @memoirAddPersonButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Person'**
+  String get memoirAddPersonButton;
+
+  /// No description provided for @memoirAddPersonDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Person to Map'**
+  String get memoirAddPersonDialogTitle;
+
+  /// No description provided for @memoirAddPersonCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Or type a custom name...'**
+  String get memoirAddPersonCustomHint;
+
+  /// No description provided for @memoirAddPersonConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get memoirAddPersonConfirm;
+
+  /// No description provided for @memoirSkipButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get memoirSkipButton;
+
+  /// No description provided for @memoirContinueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get memoirContinueButton;
+
+  /// No description provided for @memoirBackButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get memoirBackButton;
+
+  /// No description provided for @memoirScoreStepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Score Your Day'**
+  String get memoirScoreStepTitle;
+
+  /// No description provided for @memoirScoreStepSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 0 to 100 to rate this day.'**
+  String get memoirScoreStepSubtitle;
+
+  /// No description provided for @memoirScoreInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'0–100'**
+  String get memoirScoreInputHint;
+
+  /// No description provided for @memoirScoreOutOfSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'/ 100'**
+  String get memoirScoreOutOfSuffix;
+
+  /// No description provided for @memoirScoreValidationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number between 0 and 100.'**
+  String get memoirScoreValidationError;
+
+  /// No description provided for @memoirReviewLockButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Review & Lock'**
+  String get memoirReviewLockButton;
+
+  /// No description provided for @memoirLockWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock This Memoir Permanently?'**
+  String get memoirLockWarningTitle;
+
+  /// No description provided for @memoirLockWarningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Once finalized, this day\'s Memoir entry, score, and interactions are permanently locked and cannot be edited.'**
+  String get memoirLockWarningBody;
+
+  /// No description provided for @memoirLockSummaryInteractions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No interactions attached} =1{1 person reflection attached} other{{count} person reflections attached}}'**
+  String memoirLockSummaryInteractions(int count);
+
+  /// No description provided for @memoirLockConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalize & Lock'**
+  String get memoirLockConfirmButton;
+
+  /// No description provided for @memoirFinalizedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir finalized and locked!'**
+  String get memoirFinalizedToast;
 }
 
 class _AppLocalizationsDelegate

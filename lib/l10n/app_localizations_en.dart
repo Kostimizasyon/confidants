@@ -786,4 +786,149 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoirOpenScoreSheetTooltip => 'Open monthly score sheet';
+
+  @override
+  String get memoirWriteMode => 'Write';
+
+  @override
+  String get memoirPreviewMode => 'Preview';
+
+  @override
+  String get memoirEditorHint =>
+      'Write your Memoir in Markdown... Use **bold**, *italic*, or @ to tag a Confidant.';
+
+  @override
+  String get memoirDraftSaved => 'Saved';
+
+  @override
+  String get memoirDraftSaving => 'Saving...';
+
+  @override
+  String get memoirPreviewEmptyHint =>
+      'Nothing to preview yet. Switch to Write to begin.';
+
+  @override
+  String get memoirFmtBoldTooltip => 'Bold';
+
+  @override
+  String get memoirFmtItalicTooltip => 'Italic';
+
+  @override
+  String get memoirFmtHeadingTooltip => 'Heading';
+
+  @override
+  String get memoirFmtBulletTooltip => 'Bullet list';
+
+  @override
+  String get memoirFmtQuoteTooltip => 'Quote';
+
+  @override
+  String get memoirFmtStrikeTooltip => 'Strikethrough';
+
+  @override
+  String get memoirFmtMentionTooltip => 'Tag Confidant';
+
+  @override
+  String get memoirShareTooltip => 'Export / Share .md';
+
+  @override
+  String get memoirShareEmptyToast =>
+      'Write something before exporting this Memoir.';
+
+  @override
+  String get memoirShareFailedToast => 'Could not share Memoir file.';
+
+  @override
+  String memoirShareSubject(String date) {
+    return 'Memoir — $date';
+  }
+
+  @override
+  String get memoirFinalizeButton => 'Finalize';
+
+  @override
+  String get memoirFinalizeEmptyToast => 'Write an entry before finalizing.';
+
+  @override
+  String get memoirInteractionMapTitle => 'Interaction Map';
+
+  @override
+  String get memoirInteractionMapSubtitle =>
+      'Optional — add brief reflections about people from this day, or skip straight to scoring.';
+
+  @override
+  String get memoirInteractionMapEmpty =>
+      'No Confidants detected in your entry. Add someone manually or skip this step.';
+
+  @override
+  String get memoirInteractionNoteHint =>
+      'Thoughts or reflection about this person...';
+
+  @override
+  String get memoirInteractionConfidantTag => 'Confidant';
+
+  @override
+  String get memoirAddPersonButton => 'Add Person';
+
+  @override
+  String get memoirAddPersonDialogTitle => 'Add Person to Map';
+
+  @override
+  String get memoirAddPersonCustomHint => 'Or type a custom name...';
+
+  @override
+  String get memoirAddPersonConfirm => 'Add';
+
+  @override
+  String get memoirSkipButton => 'Skip';
+
+  @override
+  String get memoirContinueButton => 'Continue';
+
+  @override
+  String get memoirBackButton => 'Back';
+
+  @override
+  String get memoirScoreStepTitle => 'Score Your Day';
+
+  @override
+  String get memoirScoreStepSubtitle =>
+      'Enter a whole number from 0 to 100 to rate this day.';
+
+  @override
+  String get memoirScoreInputHint => '0–100';
+
+  @override
+  String get memoirScoreOutOfSuffix => '/ 100';
+
+  @override
+  String get memoirScoreValidationError => 'Enter a number between 0 and 100.';
+
+  @override
+  String get memoirReviewLockButton => 'Review & Lock';
+
+  @override
+  String get memoirLockWarningTitle => 'Lock This Memoir Permanently?';
+
+  @override
+  String get memoirLockWarningBody =>
+      'Once finalized, this day\'s Memoir entry, score, and interactions are permanently locked and cannot be edited.';
+
+  @override
+  String memoirLockSummaryInteractions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count person reflections attached',
+      one: '1 person reflection attached',
+      zero: 'No interactions attached',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoirLockConfirmButton => 'Finalize & Lock';
+
+  @override
+  String get memoirFinalizedToast => 'Memoir finalized and locked!';
 }

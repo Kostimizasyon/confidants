@@ -339,5 +339,57 @@
   "memoirInteractionsHeading": "Interactions",
   "memoirEmptyDayTitle": "Ready for your Memoir",
   "memoirEmptyDaySubtitle": "Capture thoughts, moments, and people from this day.",
-  "memoirOpenScoreSheetTooltip": "Open monthly score sheet"
+  "memoirOpenScoreSheetTooltip": "Open monthly score sheet",
+  "memoirWriteMode": "Write",
+  "memoirPreviewMode": "Preview",
+  "memoirEditorHint": "Write your Memoir in Markdown... Use **bold**, *italic*, or @ to tag a Confidant.",
+  "memoirDraftSaved": "Saved",
+  "memoirDraftSaving": "Saving...",
+  "memoirPreviewEmptyHint": "Nothing to preview yet. Switch to Write to begin.",
+  "memoirFmtBoldTooltip": "Bold",
+  "memoirFmtItalicTooltip": "Italic",
+  "memoirFmtHeadingTooltip": "Heading",
+  "memoirFmtBulletTooltip": "Bullet list",
+  "memoirFmtQuoteTooltip": "Quote",
+  "memoirFmtStrikeTooltip": "Strikethrough",
+  "memoirFmtMentionTooltip": "Tag Confidant",
+  "memoirShareTooltip": "Export / Share .md",
+  "memoirShareEmptyToast": "Write something before exporting this Memoir.",
+  "memoirShareFailedToast": "Could not share Memoir file.",
+  "memoirShareSubject": "Memoir — {date}",
+  "@memoirShareSubject": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "memoirFinalizeButton": "Finalize",
+  "memoirFinalizeEmptyToast": "Write an entry before finalizing.",
+  "memoirInteractionMapTitle": "Interaction Map",
+  "memoirInteractionMapSubtitle": "Optional — add brief reflections about people from this day, or skip straight to scoring.",
+  "memoirInteractionMapEmpty": "No Confidants detected in your entry. Add someone manually or skip this step.",
+  "memoirInteractionNoteHint": "Thoughts or reflection about this person...",
+  "memoirInteractionConfidantTag": "Confidant",
+  "memoirAddPersonButton": "Add Person",
+  "memoirAddPersonDialogTitle": "Add Person to Map",
+  "memoirAddPersonCustomHint": "Or type a custom name...",
+  "memoirAddPersonConfirm": "Add",
+  "memoirSkipButton": "Skip",
+  "memoirContinueButton": "Continue",
+  "memoirBackButton": "Back",
+  "memoirScoreStepTitle": "Score Your Day",
+  "memoirScoreStepSubtitle": "Enter a whole number from 0 to 100 to rate this day.",
+  "memoirScoreInputHint": "0–100",
+  "memoirScoreOutOfSuffix": "/ 100",
+  "memoirScoreValidationError": "Enter a number between 0 and 100.",
+  "memoirReviewLockButton": "Review & Lock",
+  "memoirLockWarningTitle": "Lock This Memoir Permanently?",
+  "memoirLockWarningBody": "Once finalized, this day's Memoir entry, score, and interactions are permanently locked and cannot be edited.",
+  "memoirLockSummaryInteractions": "{count, plural, =0{No interactions attached} =1{1 person reflection attached} other{{count} person reflections attached}}",
+  "@memoirLockSummaryInteractions": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirLockConfirmButton": "Finalize & Lock",
+  "memoirFinalizedToast": "Memoir finalized and locked!"
 }

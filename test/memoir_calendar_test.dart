@@ -78,7 +78,7 @@ void main() {
       await _settleWithIo(tester);
 
       // Lands on today's day view (not finalized).
-      expect(find.text('Ready for your Memoir'), findsOneWidget);
+      expect(find.byKey(const ValueKey('memoir_markdown_input')), findsOneWidget);
       expect(find.text('Monthly Score Sheet'), findsNothing);
 
       // Next arrow is disabled on today.
@@ -185,7 +185,7 @@ void main() {
       await tester.tap(missedCell);
       await _settleWithIo(tester);
       expect(find.text('Monthly Score Sheet'), findsNothing);
-      expect(find.text('Ready for your Memoir'), findsOneWidget);
+      expect(find.byKey(const ValueKey('memoir_markdown_input')), findsOneWidget);
     },
   );
 

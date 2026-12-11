@@ -2,9 +2,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../data_models/memoir_entry.dart';
+import '../data_models/user_profile.dart';
 import 'database_helper.dart';
 import 'preferences_service.dart';
+
+typedef MemoirShareCallback = Future<void> Function(File file, String subject);
 
 /// Parsed representation of a Memoir `.md` file on disk.
 class ParsedMemoirMarkdown {
@@ -39,6 +43,7 @@ class MemoirService {
   PreferencesService _prefs = PreferencesService.instance;
   Directory? _overrideDir;
   DateTime Function()? _clockOverride;
+  MemoirShareCallback? _shareOverrideForTesting;
 
   /// Test counter verifying that fast-path checks avoid querying SQLite.
   @visibleForTesting
@@ -52,11 +57,13 @@ class MemoirService {
     PreferencesService? prefs,
     Directory? directory,
     DateTime Function()? clock,
+    MemoirShareCallback? shareCallback,
   }) {
     if (dbHelper != null) _dbHelper = dbHelper;
     if (prefs != null) _prefs = prefs;
     _overrideDir = directory;
     _clockOverride = clock;
+    _shareOverrideForTesting = shareCallback;
     dbFallbackQueryCountForTesting = 0;
   }
 
@@ -66,6 +73,7 @@ class MemoirService {
     _prefs = PreferencesService.instance;
     _overrideDir = null;
     _clockOverride = null;
+    _shareOverrideForTesting = null;
     dbFallbackQueryCountForTesting = 0;
   }
 
@@ -209,7 +217,7 @@ class MemoirService {
       updatedAt: nowMs,
     );
 
-    await _writeFileAtomically(file, serializeMarkdown(entry));
+    await _writeFile(file, serializeMarkdown(entry), atomic: false);
     await _dbHelper.upsertMemoirEntry(entry);
     _bumpRevision();
     return entry;
@@ -261,11 +269,177 @@ class MemoirService {
     );
 
     // Write .md first, then index in SQLite, then advance SharedPreferences fast flag.
-    await _writeFileAtomically(file, serializeMarkdown(entry));
+    await _writeFile(file, serializeMarkdown(entry), atomic: true);
     await _dbHelper.upsertMemoirEntry(entry);
     await _prefs.recordFinalizedMemoirDate(dateKey);
     _bumpRevision();
     return entry;
+  }
+
+  /// Exports/shares the entry's `.md` file via the native OS share sheet.
+  Future<void> shareEntryFile(File file, {required String subject}) async {
+    if (!await file.exists()) {
+      throw FileSystemException('Memoir file does not exist', file.path);
+    }
+    if (_shareOverrideForTesting != null) {
+      await _shareOverrideForTesting!(file, subject);
+      return;
+    }
+    await SharePlus.instance.share(
+      ShareParams(
+        files: <XFile>[XFile(file.path, mimeType: 'text/markdown')],
+        subject: subject,
+      ),
+    );
+  }
+
+  /// Turkish- and accent-aware lowercase folding for contact matching.
+  static String foldForMatching(String input) {
+    final buffer = StringBuffer();
+    for (final rune in input.runes) {
+      final ch = String.fromCharCode(rune);
+      switch (ch) {
+        case 'İ':
+        case 'I':
+        case 'ı':
+        case 'î':
+        case 'Î':
+        case 'ï':
+        case 'Ï':
+          buffer.write('i');
+          break;
+        case 'Ç':
+        case 'ç':
+          buffer.write('c');
+          break;
+        case 'Ğ':
+        case 'ğ':
+          buffer.write('g');
+          break;
+        case 'Ö':
+        case 'ö':
+          buffer.write('o');
+          break;
+        case 'Ş':
+        case 'ş':
+          buffer.write('s');
+          break;
+        case 'Ü':
+        case 'ü':
+        case 'û':
+        case 'Û':
+          buffer.write('u');
+          break;
+        case 'â':
+        case 'Â':
+        case 'á':
+        case 'Á':
+        case 'à':
+        case 'À':
+        case 'ä':
+        case 'Ä':
+          buffer.write('a');
+          break;
+        case 'é':
+        case 'É':
+        case 'è':
+        case 'È':
+        case 'ê':
+        case 'Ê':
+          buffer.write('e');
+          break;
+        default:
+          buffer.write(ch.toLowerCase());
+          break;
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// Hybrid Confidant detector merging explicit `@` mentions with fast
+  /// word-boundary matching over DB profile names, nicknames, and first names.
+  static List<MemoirInteraction> scanContactsInMarkdown({
+    required String bodyMarkdown,
+    required List<UserProfile> profiles,
+    List<MemoirInteraction> explicitMentions = const <MemoirInteraction>[],
+  }) {
+    final result = <MemoirInteraction>[];
+    final seenProfileIds = <int>{};
+    final seenFoldedNames = <String>{};
+
+    void addIfNew(MemoirInteraction item) {
+      final name = item.personName.trim();
+      if (name.isEmpty) return;
+      final folded = foldForMatching(name);
+      if (item.profileId != null) {
+        if (seenProfileIds.contains(item.profileId)) return;
+        seenProfileIds.add(item.profileId!);
+        seenFoldedNames.add(folded);
+        result.add(item.copyWith(personName: name));
+      } else {
+        if (seenFoldedNames.contains(folded)) return;
+        seenFoldedNames.add(folded);
+        result.add(item.copyWith(personName: name));
+      }
+    }
+
+    // 1. Always keep explicit @-mentions first (exact profile link).
+    for (final mention in explicitMentions) {
+      addIfNew(mention);
+    }
+
+    // 2. Scan entry text for remaining DB contacts.
+    final foldedBody = foldForMatching(bodyMarkdown);
+    if (foldedBody.trim().isEmpty) return result;
+
+    for (final profile in profiles) {
+      if (profile.id != null && seenProfileIds.contains(profile.id)) continue;
+
+      final candidates = <String>[];
+      final foldedName = foldForMatching(profile.name).trim();
+      if (foldedName.length >= 2) {
+        candidates.add(foldedName);
+      }
+
+      final rawNickname = profile.nickname?.trim() ?? '';
+      if (rawNickname.isNotEmpty) {
+        final foldedNick = foldForMatching(rawNickname);
+        if (foldedNick.length >= 3) {
+          candidates.add(foldedNick);
+        }
+      }
+
+      // First word of multi-word name (min 3 chars to prevent false positives).
+      final nameWords = foldedName
+          .split(RegExp(r'\s+'))
+          .where((w) => w.isNotEmpty)
+          .toList();
+      if (nameWords.length > 1 && nameWords.first.length >= 3) {
+        candidates.add(nameWords.first);
+      }
+
+      var matched = false;
+      for (final term in candidates) {
+        final pattern = RegExp(
+          '(?<![a-z0-9])${RegExp.escape(term)}(?![a-z0-9])',
+        );
+        if (pattern.hasMatch(foldedBody)) {
+          matched = true;
+          break;
+        }
+      }
+
+      if (matched) {
+        addIfNew(
+          MemoirInteraction(
+            profileId: profile.id,
+            personName: profile.name,
+          ),
+        );
+      }
+    }
+
+    return result;
   }
 
   void _assertSelectableDate(DateTime normalizedDate) {
@@ -279,9 +453,14 @@ class MemoirService {
     }
   }
 
-  Future<void> _writeFileAtomically(File target, String contents) async {
-    if (!await target.parent.exists()) {
-      await target.parent.create(recursive: true);
+  Future<void> _writeFile(
+    File target,
+    String contents, {
+    required bool atomic,
+  }) async {
+    if (!atomic) {
+      await target.writeAsString(contents);
+      return;
     }
     final tmp = File('${target.path}.tmp');
     await tmp.writeAsString(contents, flush: true);

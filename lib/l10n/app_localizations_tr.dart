@@ -789,4 +789,150 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get memoirOpenScoreSheetTooltip => 'Aylık puan tablosunu aç';
+
+  @override
+  String get memoirWriteMode => 'Yaz';
+
+  @override
+  String get memoirPreviewMode => 'Önizle';
+
+  @override
+  String get memoirEditorHint =>
+      'Memoir kaydınızı Markdown ile yazın... **kalın**, *italik* veya bir Confidant etiketlemek için @ kullanın.';
+
+  @override
+  String get memoirDraftSaved => 'Kaydedildi';
+
+  @override
+  String get memoirDraftSaving => 'Kaydediliyor...';
+
+  @override
+  String get memoirPreviewEmptyHint =>
+      'Henüz önizlenecek bir içerik yok. Başlamak için Yaz moduna geçin.';
+
+  @override
+  String get memoirFmtBoldTooltip => 'Kalın';
+
+  @override
+  String get memoirFmtItalicTooltip => 'İtalik';
+
+  @override
+  String get memoirFmtHeadingTooltip => 'Başlık';
+
+  @override
+  String get memoirFmtBulletTooltip => 'Madde işareti';
+
+  @override
+  String get memoirFmtQuoteTooltip => 'Alıntı';
+
+  @override
+  String get memoirFmtStrikeTooltip => 'Üstü çizili';
+
+  @override
+  String get memoirFmtMentionTooltip => 'Confidant Etiketle';
+
+  @override
+  String get memoirShareTooltip => '.md Dışa Aktar / Paylaş';
+
+  @override
+  String get memoirShareEmptyToast =>
+      'Bu Memoir kaydını dışa aktarmadan önce bir şeyler yazın.';
+
+  @override
+  String get memoirShareFailedToast => 'Memoir dosyası paylaşılamadı.';
+
+  @override
+  String memoirShareSubject(String date) {
+    return 'Memoir — $date';
+  }
+
+  @override
+  String get memoirFinalizeButton => 'Tamamla';
+
+  @override
+  String get memoirFinalizeEmptyToast => 'Tamamlamadan önce bir kayıt yazın.';
+
+  @override
+  String get memoirInteractionMapTitle => 'Etkileşim Haritası';
+
+  @override
+  String get memoirInteractionMapSubtitle =>
+      'İsteğe bağlı — bugün görüştüğünüz kişiler hakkında kısa notlar ekleyin veya doğrudan puanlamaya geçin.';
+
+  @override
+  String get memoirInteractionMapEmpty =>
+      'Kaydınızda tespit edilen bir Confidant yok. Manuel olarak kişi ekleyebilir veya bu adımı atlayabilirsiniz.';
+
+  @override
+  String get memoirInteractionNoteHint =>
+      'Bu kişi hakkındaki düşünceleriniz veya notunuz...';
+
+  @override
+  String get memoirInteractionConfidantTag => 'Confidant';
+
+  @override
+  String get memoirAddPersonButton => 'Kişi Ekle';
+
+  @override
+  String get memoirAddPersonDialogTitle => 'Haritaya Kişi Ekle';
+
+  @override
+  String get memoirAddPersonCustomHint => 'Veya özel bir isim yazın...';
+
+  @override
+  String get memoirAddPersonConfirm => 'Ekle';
+
+  @override
+  String get memoirSkipButton => 'Atla';
+
+  @override
+  String get memoirContinueButton => 'Devam Et';
+
+  @override
+  String get memoirBackButton => 'Geri';
+
+  @override
+  String get memoirScoreStepTitle => 'Gününüzü Puanlayın';
+
+  @override
+  String get memoirScoreStepSubtitle =>
+      'Bu günü değerlendirmek için 0 ile 100 arasında bir tam sayı girin.';
+
+  @override
+  String get memoirScoreInputHint => '0–100';
+
+  @override
+  String get memoirScoreOutOfSuffix => '/ 100';
+
+  @override
+  String get memoirScoreValidationError => '0 ile 100 arasında bir sayı girin.';
+
+  @override
+  String get memoirReviewLockButton => 'İncele ve Kilitle';
+
+  @override
+  String get memoirLockWarningTitle =>
+      'Bu Memoir Kalıcı Olarak Kilitlensin mi?';
+
+  @override
+  String get memoirLockWarningBody =>
+      'Tamamlandıktan sonra bu günün Memoir kaydı, puanı ve etkileşimleri kalıcı olarak kilitlenir ve düzenlenemez.';
+
+  @override
+  String memoirLockSummaryInteractions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kişi notu eklendi',
+      one: '1 kişi notu eklendi',
+      zero: 'Etkileşim eklenmedi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoirLockConfirmButton => 'Tamamla ve Kilitle';
+
+  @override
+  String get memoirFinalizedToast => 'Memoir tamamlandı ve kilitlendi!';
 }
