@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../chat_page/chat_page.dart';
 import '../dialer_page/dialer_page.dart';
+import '../memoir_page/memoir_page.dart';
 import '../profiles_page/profiles_page.dart';
 import '../theme/app_colors.dart';
 import 'l10n_extensions.dart';
 
-/// Bottom tabs, left to right: Keypad, Profiles, AI Chat.
+/// Bottom tabs, left to right: Keypad, Confidants, Memoir, Chat.
 /// Settings lives in the top-right of each tab's [CustomAppBar].
 class NavigationShell extends StatefulWidget {
   final int initialIndex;
@@ -20,7 +21,9 @@ class NavigationShell extends StatefulWidget {
 
   const NavigationShell.profiles({super.key}) : initialIndex = 1;
 
-  const NavigationShell.chat({super.key}) : initialIndex = 2;
+  const NavigationShell.memoir({super.key}) : initialIndex = 2;
+
+  const NavigationShell.chat({super.key}) : initialIndex = 3;
 
   @override
   State<NavigationShell> createState() => _NavigationShellState();
@@ -32,6 +35,7 @@ class _NavigationShellState extends State<NavigationShell> {
   static const List<Widget> _tabs = [
     DialerPage(),
     ProfilesPage(),
+    MemoirPage(),
     ChatPage(),
   ];
 
@@ -65,6 +69,10 @@ class _NavigationShellState extends State<NavigationShell> {
               _CapsuleNavItem(
                 icon: LucideIcons.user,
                 label: l10n.navProfiles,
+              ),
+              _CapsuleNavItem(
+                icon: LucideIcons.bookOpen,
+                label: l10n.navMemoir,
               ),
               _CapsuleNavItem(
                 icon: LucideIcons.messageSquare,

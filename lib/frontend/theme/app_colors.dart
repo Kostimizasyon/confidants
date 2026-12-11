@@ -48,4 +48,40 @@ abstract final class AppColors {
   // Avatar cyan-to-blue gradient
   static const Color avatarGradientStart = Color(0xFF4DD0E1);
   static const Color avatarGradientEnd = Color(0xFF42A5F5);
+
+  // Memoir score palette (/100 tier colors)
+  // 90–100 Gold:     #F5BA0A
+  // 80–89  Green:    #2CF239
+  // 70–79  Yellow:   #FFF700
+  // 50–69  Orange:   #F7912B
+  // 30–49  Red:      #E44949
+  // 0–29   Dark Red: #8C1D1D
+  static const Color memoirGold = Color(0xFFF5BA0A);
+  static const Color memoirGreen = Color(0xFF2CF239);
+  static const Color memoirYellow = Color(0xFFFFF700);
+  static const Color memoirOrange = Color(0xFFF7912B);
+  static const Color memoirRed = Color(0xFFE44949);
+  static const Color memoirDarkRed = Color(0xFF8C1D1D);
+
+  /// Returns the Memoir score tier color for a `/100` integer score.
+  static Color memoirScoreColor(int score) {
+    if (score >= 90) return memoirGold;
+    if (score >= 80) return memoirGreen;
+    if (score >= 70) return memoirYellow;
+    if (score >= 50) return memoirOrange;
+    if (score >= 30) return memoirRed;
+    return memoirDarkRed;
+  }
+
+  /// Returns a theme-legible foreground shade derived from [base] for score text.
+  static Color memoirScoreForeground(Color base, {required bool isDark}) {
+    final luminance = base.computeLuminance();
+    if (isDark && luminance < 0.14) {
+      return Color.lerp(base, Colors.white, 0.34) ?? base;
+    }
+    if (!isDark && luminance > 0.45) {
+      return Color.lerp(base, Colors.black, 0.42) ?? base;
+    }
+    return base;
+  }
 }

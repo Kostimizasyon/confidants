@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../data_models/custom_field.dart';
+import '../data_models/memoir_entry.dart';
 import '../data_models/user_profile.dart';
 import 'contact_index.dart';
 
@@ -11,11 +12,12 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String _dbName = 'confidants.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
   static const String tableProfiles = 'profiles';
   static const String tableCustomFields = 'custom_fields';
   static const String tableFileMappings = 'file_mappings';
+  static const String tableMemoirEntries = 'memoir_entries';
 
   /// Incremented after every profile write so open tabs can refresh.
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
@@ -23,16 +25,34 @@ class DatabaseHelper {
   void _bumpRevision() => revision.value++;
 
   Database? _database;
+  Future<Database>? _openingDatabase;
+  String? _overrideDbPathForTesting;
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+  /// Overrides the SQLite file path for isolated parallel test runs.
+  @visibleForTesting
+  Future<void> setDatabasePathForTesting(String? fullPath) async {
+    await closeForTesting();
+    _overrideDbPathForTesting = fullPath;
+  }
+
+  Future<Database> get database {
+    if (_database != null) return Future<Database>.value(_database!);
+    return _openingDatabase ??= _initDatabase().then(
+      (db) {
+        _database = db;
+        _openingDatabase = null;
+        return db;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _openingDatabase = null;
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
   }
 
   Future<Database> _initDatabase() async {
-    final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, _dbName);
+    final fullPath = _overrideDbPathForTesting ??
+        p.join(await getDatabasesPath(), _dbName);
 
     return openDatabase(
       fullPath,
@@ -95,6 +115,20 @@ class DatabaseHelper {
       'CREATE INDEX idx_custom_fields_profile_id ON $tableCustomFields (profile_id)',
     );
     await _createSearchIndexes(db);
+    await _createMemoirTable(db);
+  }
+
+  Future<void> _createMemoirTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableMemoirEntries (
+        date_key TEXT PRIMARY KEY,
+        file_path TEXT NOT NULL,
+        is_finalized INTEGER NOT NULL DEFAULT 0,
+        score INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createSearchIndexes(DatabaseExecutor db) async {
@@ -150,6 +184,9 @@ class DatabaseHelper {
       await db.execute(
         "ALTER TABLE $tableProfiles ADD COLUMN important_events TEXT NOT NULL DEFAULT ''",
       );
+    }
+    if (oldVersion < 5) {
+      await _createMemoirTable(db);
     }
   }
 
@@ -419,6 +456,89 @@ class DatabaseHelper {
       where: 'profile_hash = ?',
       whereArgs: [profileHash],
     );
+  }
+
+  Future<void> upsertMemoirEntry(MemoirEntry entry) async {
+    final db = await database;
+    await db.insert(
+      tableMemoirEntries,
+      entry.toDbMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<MemoirEntry?> getMemoirEntryRecord(String dateKey) async {
+    final db = await database;
+    final rows = await db.query(
+      tableMemoirEntries,
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return MemoirEntry.fromDbMap(rows.first);
+  }
+
+  /// Fetches all Memoir index rows for [year]/[month] using a primary-key range scan.
+  Future<Map<String, MemoirEntry>> getMemoirEntriesForMonth(
+    int year,
+    int month,
+  ) async {
+    final db = await database;
+    final y = year.toString().padLeft(4, '0');
+    final m = month.toString().padLeft(2, '0');
+    final startKey = '$y-$m-01';
+    final endKey = '$y-$m-31';
+
+    final rows = await db.query(
+      tableMemoirEntries,
+      where: 'date_key >= ? AND date_key <= ?',
+      whereArgs: [startKey, endKey],
+      orderBy: 'date_key ASC',
+    );
+
+    final result = <String, MemoirEntry>{};
+    for (final row in rows) {
+      final entry = MemoirEntry.fromDbMap(row);
+      result[entry.dateKey] = entry;
+    }
+    return result;
+  }
+
+  Future<List<MemoirEntry>> getAllMemoirEntryRecords({
+    bool finalizedOnly = false,
+  }) async {
+    final db = await database;
+    final rows = await db.query(
+      tableMemoirEntries,
+      where: finalizedOnly ? 'is_finalized = 1' : null,
+      orderBy: 'date_key DESC',
+    );
+    return rows.map(MemoirEntry.fromDbMap).toList();
+  }
+
+  Future<void> deleteMemoirEntryRecord(String dateKey) async {
+    final db = await database;
+    await db.delete(
+      tableMemoirEntries,
+      where: 'date_key = ?',
+      whereArgs: [dateKey],
+    );
+  }
+
+  /// Closes the cached database handle for clean test isolation.
+  @visibleForTesting
+  Future<void> closeForTesting() async {
+    if (_openingDatabase != null) {
+      try {
+        await _openingDatabase;
+      } catch (_) {}
+      _openingDatabase = null;
+    }
+    if (_database != null) {
+      await _database!.close();
+      _database = null;
+    }
   }
 
   Future<List<UserProfile>> _hydrateProfilesWithCustomFields(

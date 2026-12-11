@@ -44,9 +44,13 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _refreshChunkCount() async {
-    final count = await _aiService.getIndexedChunkCount();
-    if (!mounted) return;
-    setState(() => _indexedChunks = count);
+    try {
+      final count = await _aiService.getIndexedChunkCount();
+      if (!mounted) return;
+      setState(() => _indexedChunks = count);
+    } catch (_) {
+      // Ignore storage lookup errors when running in headless test environments.
+    }
   }
 
   Future<void> _handleSend(String query) async {

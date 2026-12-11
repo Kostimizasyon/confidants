@@ -6,6 +6,7 @@
 
   "navChat": "Chat",
   "navProfiles": "Confidants",
+  "navMemoir": "Memoir",
   "navSettings": "Settings",
   "navKeypad": "Keypad",
   "settingsTooltip": "Settings",
@@ -298,5 +299,45 @@
       "modelName": { "type": "String" }
     }
   },
-  "chatInstallModelButton": "Install Model in Settings"
+  "chatInstallModelButton": "Install Model in Settings",
+
+  "memoirTitle": "Memoir",
+  "memoirPreviousDateTooltip": "Previous date",
+  "memoirNextDateTooltip": "Next date",
+  "memoirPreviousMonthTooltip": "Previous month",
+  "memoirNextMonthTooltip": "Next month",
+  "memoirPreviousYearTooltip": "Previous year",
+  "memoirNextYearTooltip": "Next year",
+  "memoirScoreSheetTitle": "Monthly Score Sheet",
+  "memoirScoreSheetHint": "Tap a scored day to read it, or tap an unfilled past day to write retroactively.",
+  "memoirSelectMonthTitle": "Select Month",
+  "memoirCalendarStartHint": "Memoir starts 01.12.2026",
+  "memoirLegendFilled": "Scored",
+  "memoirLegendMissed": "Unfilled",
+  "memoirLegendFuture": "Future",
+  "memoirMonthStatsFilled": "{count} logged",
+  "@memoirMonthStatsFilled": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirMonthStatsAverage": "Avg {average}/100",
+  "@memoirMonthStatsAverage": {
+    "placeholders": {
+      "average": { "type": "int" }
+    }
+  },
+  "memoirLockedBadge": "Locked",
+  "memoirDraftBadge": "Draft",
+  "memoirTodayBadge": "Today",
+  "memoirScoreOutOfHundred": "{score} / 100",
+  "@memoirScoreOutOfHundred": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "memoirInteractionsHeading": "Interactions",
+  "memoirEmptyDayTitle": "Ready for your Memoir",
+  "memoirEmptyDaySubtitle": "Capture thoughts, moments, and people from this day.",
+  "memoirOpenScoreSheetTooltip": "Open monthly score sheet"
 }

@@ -4,6 +4,7 @@
   "appTitle": "Confidants",
   "navChat": "Sohbet",
   "navProfiles": "Confidants",
+  "navMemoir": "Memoir",
   "navSettings": "Ayarlar",
   "navKeypad": "Klavye",
   "settingsTooltip": "Ayarlar",
@@ -296,5 +297,45 @@
       "modelName": { "type": "String" }
     }
   },
-  "chatInstallModelButton": "Ayarlar'da Model Yükle"
+  "chatInstallModelButton": "Ayarlar'da Model Yükle",
+
+  "memoirTitle": "Memoir",
+  "memoirPreviousDateTooltip": "Önceki tarih",
+  "memoirNextDateTooltip": "Sonraki tarih",
+  "memoirPreviousMonthTooltip": "Önceki ay",
+  "memoirNextMonthTooltip": "Sonraki ay",
+  "memoirPreviousYearTooltip": "Önceki yıl",
+  "memoirNextYearTooltip": "Sonraki yıl",
+  "memoirScoreSheetTitle": "Aylık Puan Tablosu",
+  "memoirScoreSheetHint": "Okumak için puanlanmış bir güne veya geriye dönük yazmak için boş bir geçmiş güne dokunun.",
+  "memoirSelectMonthTitle": "Ay Seç",
+  "memoirCalendarStartHint": "Memoir 01.12.2026 tarihinde başlar",
+  "memoirLegendFilled": "Puanlandı",
+  "memoirLegendMissed": "Boş",
+  "memoirLegendFuture": "Gelecek",
+  "memoirMonthStatsFilled": "{count} kayıt",
+  "@memoirMonthStatsFilled": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirMonthStatsAverage": "Ort. {average}/100",
+  "@memoirMonthStatsAverage": {
+    "placeholders": {
+      "average": { "type": "int" }
+    }
+  },
+  "memoirLockedBadge": "Kilitli",
+  "memoirDraftBadge": "Taslak",
+  "memoirTodayBadge": "Bugün",
+  "memoirScoreOutOfHundred": "{score} / 100",
+  "@memoirScoreOutOfHundred": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "memoirInteractionsHeading": "Etkileşimler",
+  "memoirEmptyDayTitle": "Memoir kaydınız için hazır",
+  "memoirEmptyDaySubtitle": "Bugüne dair düşüncelerinizi, anılarınızı ve kişileri kaydedin.",
+  "memoirOpenScoreSheetTooltip": "Aylık puan tablosunu aç"
 }

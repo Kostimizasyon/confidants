@@ -12,8 +12,11 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final bool showBackButton;
 
-  /// Appends the top-right 3-dots Settings button (used by the three main tabs).
+  /// Appends the top-right 3-dots Settings button (used by the main tabs).
   final bool showSettingsAction;
+
+  /// Centers [titleWidget] / [titleOf] horizontally when true.
+  final bool centerTitle;
 
   const CustomAppBar({
     super.key,
@@ -23,6 +26,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.showBackButton = false,
     this.showSettingsAction = false,
+    this.centerTitle = false,
   });
 
   const CustomAppBar.dialer({
@@ -32,7 +36,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.titleWidget,
     this.leading,
   })  : showBackButton = false,
-        showSettingsAction = true;
+        showSettingsAction = true,
+        centerTitle = false;
 
   const CustomAppBar.chat({
     super.key,
@@ -41,7 +46,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
   })  : titleOf = null,
         showBackButton = false,
-        showSettingsAction = true;
+        showSettingsAction = true,
+        centerTitle = false;
 
   const CustomAppBar.profiles({
     super.key,
@@ -50,7 +56,18 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
   })  : titleOf = null,
         showBackButton = false,
-        showSettingsAction = true;
+        showSettingsAction = true,
+        centerTitle = false;
+
+  const CustomAppBar.memoir({
+    super.key,
+    this.actions,
+    this.titleWidget,
+    this.leading,
+  })  : titleOf = null,
+        showBackButton = false,
+        showSettingsAction = true,
+        centerTitle = true;
 
   /// Settings is a pushed route, so it shows a back button and simple title.
   const CustomAppBar.settings({
@@ -60,7 +77,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         titleWidget = null,
         leading = null,
         showBackButton = true,
-        showSettingsAction = false;
+        showSettingsAction = false,
+        centerTitle = false;
 
   /// [title] is dynamic (a confidant name or an already-localized string).
   CustomAppBar.detail({
@@ -71,7 +89,8 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         titleWidget = null,
         leading = null,
         showBackButton = true,
-        showSettingsAction = false;
+        showSettingsAction = false,
+        centerTitle = false;
 
   static String _settingsTitle(AppLocalizations l10n) => l10n.settingsTitle;
 
@@ -126,9 +145,10 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       surfaceTintColor: AppColors.transparent,
       automaticallyImplyLeading: showBackButton,
+      centerTitle: centerTitle,
       leading: leading,
       toolbarHeight: 56,
-      titleSpacing: (showBackButton || leading != null) ? 0 : 20,
+      titleSpacing: (showBackButton || leading != null || centerTitle) ? 0 : 20,
       title: resolvedTitle,
       actions: mergedActions,
     );

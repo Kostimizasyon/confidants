@@ -19,6 +19,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get navProfiles => 'Confidants';
 
   @override
+  String get navMemoir => 'Memoir';
+
+  @override
   String get navSettings => 'Ayarlar';
 
   @override
@@ -706,4 +709,84 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatInstallModelButton => 'Ayarlar\'da Model Yükle';
+
+  @override
+  String get memoirTitle => 'Memoir';
+
+  @override
+  String get memoirPreviousDateTooltip => 'Önceki tarih';
+
+  @override
+  String get memoirNextDateTooltip => 'Sonraki tarih';
+
+  @override
+  String get memoirPreviousMonthTooltip => 'Önceki ay';
+
+  @override
+  String get memoirNextMonthTooltip => 'Sonraki ay';
+
+  @override
+  String get memoirPreviousYearTooltip => 'Önceki yıl';
+
+  @override
+  String get memoirNextYearTooltip => 'Sonraki yıl';
+
+  @override
+  String get memoirScoreSheetTitle => 'Aylık Puan Tablosu';
+
+  @override
+  String get memoirScoreSheetHint =>
+      'Okumak için puanlanmış bir güne veya geriye dönük yazmak için boş bir geçmiş güne dokunun.';
+
+  @override
+  String get memoirSelectMonthTitle => 'Ay Seç';
+
+  @override
+  String get memoirCalendarStartHint => 'Memoir 01.12.2026 tarihinde başlar';
+
+  @override
+  String get memoirLegendFilled => 'Puanlandı';
+
+  @override
+  String get memoirLegendMissed => 'Boş';
+
+  @override
+  String get memoirLegendFuture => 'Gelecek';
+
+  @override
+  String memoirMonthStatsFilled(int count) {
+    return '$count kayıt';
+  }
+
+  @override
+  String memoirMonthStatsAverage(int average) {
+    return 'Ort. $average/100';
+  }
+
+  @override
+  String get memoirLockedBadge => 'Kilitli';
+
+  @override
+  String get memoirDraftBadge => 'Taslak';
+
+  @override
+  String get memoirTodayBadge => 'Bugün';
+
+  @override
+  String memoirScoreOutOfHundred(int score) {
+    return '$score / 100';
+  }
+
+  @override
+  String get memoirInteractionsHeading => 'Etkileşimler';
+
+  @override
+  String get memoirEmptyDayTitle => 'Memoir kaydınız için hazır';
+
+  @override
+  String get memoirEmptyDaySubtitle =>
+      'Bugüne dair düşüncelerinizi, anılarınızı ve kişileri kaydedin.';
+
+  @override
+  String get memoirOpenScoreSheetTooltip => 'Aylık puan tablosunu aç';
 }

@@ -116,6 +116,12 @@ abstract class AppLocalizations {
   /// **'Confidants'**
   String get navProfiles;
 
+  /// No description provided for @navMemoir.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir'**
+  String get navMemoir;
+
   /// No description provided for @navSettings.
   ///
   /// In en, this message translates to:
@@ -1319,6 +1325,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install Model in Settings'**
   String get chatInstallModelButton;
+
+  /// No description provided for @memoirTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir'**
+  String get memoirTitle;
+
+  /// No description provided for @memoirPreviousDateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous date'**
+  String get memoirPreviousDateTooltip;
+
+  /// No description provided for @memoirNextDateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next date'**
+  String get memoirNextDateTooltip;
+
+  /// No description provided for @memoirPreviousMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get memoirPreviousMonthTooltip;
+
+  /// No description provided for @memoirNextMonthTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get memoirNextMonthTooltip;
+
+  /// No description provided for @memoirPreviousYearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous year'**
+  String get memoirPreviousYearTooltip;
+
+  /// No description provided for @memoirNextYearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next year'**
+  String get memoirNextYearTooltip;
+
+  /// No description provided for @memoirScoreSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Score Sheet'**
+  String get memoirScoreSheetTitle;
+
+  /// No description provided for @memoirScoreSheetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a scored day to read it, or tap an unfilled past day to write retroactively.'**
+  String get memoirScoreSheetHint;
+
+  /// No description provided for @memoirSelectMonthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Month'**
+  String get memoirSelectMonthTitle;
+
+  /// No description provided for @memoirCalendarStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir starts 01.12.2026'**
+  String get memoirCalendarStartHint;
+
+  /// No description provided for @memoirLegendFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scored'**
+  String get memoirLegendFilled;
+
+  /// No description provided for @memoirLegendMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfilled'**
+  String get memoirLegendMissed;
+
+  /// No description provided for @memoirLegendFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Future'**
+  String get memoirLegendFuture;
+
+  /// No description provided for @memoirMonthStatsFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} logged'**
+  String memoirMonthStatsFilled(int count);
+
+  /// No description provided for @memoirMonthStatsAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg {average}/100'**
+  String memoirMonthStatsAverage(int average);
+
+  /// No description provided for @memoirLockedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get memoirLockedBadge;
+
+  /// No description provided for @memoirDraftBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get memoirDraftBadge;
+
+  /// No description provided for @memoirTodayBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get memoirTodayBadge;
+
+  /// No description provided for @memoirScoreOutOfHundred.
+  ///
+  /// In en, this message translates to:
+  /// **'{score} / 100'**
+  String memoirScoreOutOfHundred(int score);
+
+  /// No description provided for @memoirInteractionsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactions'**
+  String get memoirInteractionsHeading;
+
+  /// No description provided for @memoirEmptyDayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for your Memoir'**
+  String get memoirEmptyDayTitle;
+
+  /// No description provided for @memoirEmptyDaySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture thoughts, moments, and people from this day.'**
+  String get memoirEmptyDaySubtitle;
+
+  /// No description provided for @memoirOpenScoreSheetTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open monthly score sheet'**
+  String get memoirOpenScoreSheetTooltip;
 }
 
 class _AppLocalizationsDelegate

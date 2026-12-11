@@ -19,6 +19,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navProfiles => 'Confidants';
 
   @override
+  String get navMemoir => 'Memoir';
+
+  @override
   String get navSettings => 'Settings';
 
   @override
@@ -703,4 +706,84 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatInstallModelButton => 'Install Model in Settings';
+
+  @override
+  String get memoirTitle => 'Memoir';
+
+  @override
+  String get memoirPreviousDateTooltip => 'Previous date';
+
+  @override
+  String get memoirNextDateTooltip => 'Next date';
+
+  @override
+  String get memoirPreviousMonthTooltip => 'Previous month';
+
+  @override
+  String get memoirNextMonthTooltip => 'Next month';
+
+  @override
+  String get memoirPreviousYearTooltip => 'Previous year';
+
+  @override
+  String get memoirNextYearTooltip => 'Next year';
+
+  @override
+  String get memoirScoreSheetTitle => 'Monthly Score Sheet';
+
+  @override
+  String get memoirScoreSheetHint =>
+      'Tap a scored day to read it, or tap an unfilled past day to write retroactively.';
+
+  @override
+  String get memoirSelectMonthTitle => 'Select Month';
+
+  @override
+  String get memoirCalendarStartHint => 'Memoir starts 01.12.2026';
+
+  @override
+  String get memoirLegendFilled => 'Scored';
+
+  @override
+  String get memoirLegendMissed => 'Unfilled';
+
+  @override
+  String get memoirLegendFuture => 'Future';
+
+  @override
+  String memoirMonthStatsFilled(int count) {
+    return '$count logged';
+  }
+
+  @override
+  String memoirMonthStatsAverage(int average) {
+    return 'Avg $average/100';
+  }
+
+  @override
+  String get memoirLockedBadge => 'Locked';
+
+  @override
+  String get memoirDraftBadge => 'Draft';
+
+  @override
+  String get memoirTodayBadge => 'Today';
+
+  @override
+  String memoirScoreOutOfHundred(int score) {
+    return '$score / 100';
+  }
+
+  @override
+  String get memoirInteractionsHeading => 'Interactions';
+
+  @override
+  String get memoirEmptyDayTitle => 'Ready for your Memoir';
+
+  @override
+  String get memoirEmptyDaySubtitle =>
+      'Capture thoughts, moments, and people from this day.';
+
+  @override
+  String get memoirOpenScoreSheetTooltip => 'Open monthly score sheet';
 }
