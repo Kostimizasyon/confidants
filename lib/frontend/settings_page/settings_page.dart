@@ -147,6 +147,55 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Future<void> _handleMemoirLockToggle(bool requestedValue) async {
+    final l10n = context.l10n;
+    await _prefs.setMemoirLock(enabled: requestedValue);
+    if (!mounted) return;
+
+    if (requestedValue) {
+      final formattedTime = TimeOfDay(
+        hour: _prefs.memoirLockHour,
+        minute: _prefs.memoirLockMinute,
+      ).format(context);
+      ProteinBar.success(
+        context,
+        l10n.memoirTimeLockEnabledToast(formattedTime),
+        icon: LucideIcons.lock,
+      );
+    } else {
+      ProteinBar.success(
+        context,
+        l10n.memoirTimeLockDisabledToast,
+        icon: LucideIcons.lockOpen,
+      );
+    }
+  }
+
+  Future<void> _handlePickMemoirLockTime() async {
+    final l10n = context.l10n;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _prefs.memoirLockHour,
+        minute: _prefs.memoirLockMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    await _prefs.setMemoirLock(
+      enabled: true,
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    if (!mounted) return;
+
+    ProteinBar.success(
+      context,
+      l10n.memoirTimeLockEnabledToast(picked.format(context)),
+      icon: LucideIcons.clock,
+    );
+  }
+
   Future<bool> _confirmWifiBeforeDownload() async {
     final onWifi = await _ollama.isConnectedToWifi();
     if (onWifi) return true;
@@ -423,6 +472,28 @@ class _SettingsPageState extends State<SettingsPage> {
                         minute: minute,
                         onToggleChanged: _handleMemoirReminderToggle,
                         onPickTime: _handlePickMemoirReminderTime,
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _prefs.memoirLockEnabledNotifier,
+            builder: (context, isLockEnabled, _) {
+              return ValueListenableBuilder<int>(
+                valueListenable: _prefs.memoirLockHourNotifier,
+                builder: (context, hour, _) {
+                  return ValueListenableBuilder<int>(
+                    valueListenable: _prefs.memoirLockMinuteNotifier,
+                    builder: (context, minute, _) {
+                      return MemoirReminderTile.timeLock(
+                        isEnabled: isLockEnabled,
+                        hour: hour,
+                        minute: minute,
+                        onToggleChanged: _handleMemoirLockToggle,
+                        onPickTime: _handlePickMemoirLockTime,
                       );
                     },
                   );

@@ -123,6 +123,7 @@ void main() {
           },
         );
 
+        await PreferencesService.instance.setMemoirLock(enabled: false);
         await PreferencesService.instance.setMemoirReminder(
           enabled: true,
           hour: 21,
@@ -224,6 +225,39 @@ void main() {
           find.byKey(const ValueKey('memoir_reminder_time_button')),
           findsNothing,
         );
+        ProteinBar.dismiss();
+      },
+    );
+
+    testWidgets(
+      'Memoir Time Lock defaults to enabled at 9:00 PM and can be toggled in Settings',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(_buildSettingsApp());
+        await tester.pumpAndSettle();
+
+        expect(PreferencesService.instance.memoirLockEnabled, isTrue);
+        expect(PreferencesService.instance.memoirLockHour, 21);
+
+        final lockSwitch = find.byKey(const ValueKey('memoir_lock_switch'));
+        final lockTimeBtn = find.byKey(const ValueKey('memoir_lock_time_button'));
+        expect(lockSwitch, findsOneWidget);
+        expect(lockTimeBtn, findsOneWidget);
+
+        // Toggle OFF -> disables lock and hides unlock time button.
+        await tester.ensureVisible(lockSwitch);
+        await tester.pumpAndSettle();
+        await tester.tap(lockSwitch);
+        await tester.pumpAndSettle();
+
+        expect(PreferencesService.instance.memoirLockEnabled, isFalse);
+        expect(lockTimeBtn, findsNothing);
+        ProteinBar.dismiss();
+
+        // Toggle ON -> re-enables lock and restores unlock time button.
+        await tester.tap(lockSwitch);
+        await tester.pumpAndSettle();
+        expect(PreferencesService.instance.memoirLockEnabled, isTrue);
+        expect(lockTimeBtn, findsOneWidget);
         ProteinBar.dismiss();
       },
     );

@@ -979,4 +979,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoirMentionNoMatches => 'No matching Confidants';
+
+  @override
+  String get memoirTimeLockTitle => 'Memoir Time Lock';
+
+  @override
+  String get memoirTimeLockSubtitle =>
+      'Lock today\'s Memoir input until your chosen hour';
+
+  @override
+  String get memoirTimeLockTimeLabel => 'Unlock Time';
+
+  @override
+  String memoirTimeLockEnabledToast(String time) {
+    return 'Memoir unlocks daily at $time.';
+  }
+
+  @override
+  String get memoirTimeLockDisabledToast => 'Memoir time lock turned off.';
+
+  @override
+  String memoirTimeLockedCardTitle(String time) {
+    return 'Memoir Opens at $time';
+  }
+
+  @override
+  String get memoirTimeLockedCardBody =>
+      'Today\'s Memoir is locked until your reflection hour. You can still browse your score sheet or fill missed past days.';
+
+  @override
+  String memoirTimeLockedCountdownHours(int hours, int minutes) {
+    return 'Unlocks in ${hours}h ${minutes}m';
+  }
+
+  @override
+  String memoirTimeLockedCountdownMinutes(int minutes) {
+    return 'Unlocks in ${minutes}m';
+  }
+
+  @override
+  String get memoirTimeLockedViewCalendarButton => 'Open Score Sheet';
 }

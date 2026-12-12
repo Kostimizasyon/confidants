@@ -984,4 +984,44 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get memoirMentionNoMatches => 'Eşleşen Confidant yok';
+
+  @override
+  String get memoirTimeLockTitle => 'Memoir Saat Kilidi';
+
+  @override
+  String get memoirTimeLockSubtitle =>
+      'Bugünün Memoir girişini belirlediğiniz saate kadar kilitleyin';
+
+  @override
+  String get memoirTimeLockTimeLabel => 'Açılış Saati';
+
+  @override
+  String memoirTimeLockEnabledToast(String time) {
+    return 'Memoir her gün $time saatinde açılacak.';
+  }
+
+  @override
+  String get memoirTimeLockDisabledToast => 'Memoir saat kilidi kapatıldı.';
+
+  @override
+  String memoirTimeLockedCardTitle(String time) {
+    return 'Memoir $time Saatinde Açılır';
+  }
+
+  @override
+  String get memoirTimeLockedCardBody =>
+      'Bugünün Memoir kaydı değerlendirme saatinize kadar kilitli. Puan tablonuza göz atabilir veya boş geçmiş günleri doldurabilirsiniz.';
+
+  @override
+  String memoirTimeLockedCountdownHours(int hours, int minutes) {
+    return '$hours sa $minutes dk sonra açılır';
+  }
+
+  @override
+  String memoirTimeLockedCountdownMinutes(int minutes) {
+    return '$minutes dk sonra açılır';
+  }
+
+  @override
+  String get memoirTimeLockedViewCalendarButton => 'Puan Tablosunu Aç';
 }

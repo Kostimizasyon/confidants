@@ -99,6 +99,36 @@ class MemoirService {
 
   String get todayKey => MemoirEntry.formatDateKey(today);
 
+  /// Returns true when Memoir time lock is enabled and [date] is today while
+  /// the current local clock is still before the configured unlock hour/minute.
+  ///
+  /// Past dates (retroactive fill-in) are never blocked by today's time lock.
+  bool isDateTimeLocked(DateTime date) {
+    if (!_prefs.memoirLockEnabled) return false;
+    final currentNow = now;
+    final normalized = MemoirEntry.normalizeDate(date);
+    final todayDate = MemoirEntry.normalizeDate(currentNow);
+    if (normalized != todayDate) return false;
+    final nowMinutes = currentNow.hour * 60 + currentNow.minute;
+    final unlockMinutes = _prefs.memoirLockHour * 60 + _prefs.memoirLockMinute;
+    return nowMinutes < unlockMinutes;
+  }
+
+  /// Remaining duration until today's Memoir unlocks, or `null` if unlocked.
+  Duration? timeUntilUnlock(DateTime date) {
+    if (!isDateTimeLocked(date)) return null;
+    final currentNow = now;
+    final unlockAt = DateTime(
+      currentNow.year,
+      currentNow.month,
+      currentNow.day,
+      _prefs.memoirLockHour,
+      _prefs.memoirLockMinute,
+    );
+    final diff = unlockAt.difference(currentNow);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
   /// Synchronous 0 ms check against `SharedPreferences` (zero SQLite query).
   bool isTodayFinalizedFast() => _prefs.isMemoirFinalizedForDateFast(todayKey);
 
@@ -210,6 +240,9 @@ class MemoirService {
   }) async {
     final normalized = MemoirEntry.normalizeDate(date);
     _assertSelectableDate(normalized);
+    if (isDateTimeLocked(normalized)) {
+      throw StateError('Today\'s Memoir is time-locked until the unlock hour.');
+    }
     final dateKey = MemoirEntry.formatDateKey(normalized);
 
     final existing = await _dbHelper.getMemoirEntryRecord(dateKey);
@@ -248,6 +281,9 @@ class MemoirService {
   }) async {
     final normalized = MemoirEntry.normalizeDate(date);
     _assertSelectableDate(normalized);
+    if (isDateTimeLocked(normalized)) {
+      throw StateError('Today\'s Memoir is time-locked until the unlock hour.');
+    }
     if (score < 0 || score > 100) {
       throw RangeError.range(score, 0, 100, 'score');
     }

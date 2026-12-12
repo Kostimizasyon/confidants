@@ -25,7 +25,7 @@ void main() {
     );
     MemoirService.instance.configureForTesting(
       directory: tempDir,
-      clock: () => DateTime(2026, 12, 12, 20, 30),
+      clock: () => DateTime(2026, 12, 12, 21, 30),
     );
   });
 
@@ -207,6 +207,34 @@ void main() {
       final monthMap = await service.getMonthSummaries(2026, 12);
       expect(monthMap.keys, contains('2026-12-05'));
       expect(monthMap['2026-12-05']?.score, 65);
+    });
+
+    test('default 9 PM time lock blocks today before 21:00 but allows past dates and unlocks at 21:00', () async {
+      final service = MemoirService.instance;
+      expect(PreferencesService.instance.memoirLockEnabled, isTrue);
+      expect(PreferencesService.instance.memoirLockHour, 21);
+      expect(PreferencesService.instance.memoirLockMinute, 0);
+
+      // At 18:00: today is locked, yesterday is unlocked.
+      service.configureForTesting(
+        directory: tempDir,
+        clock: () => DateTime(2026, 12, 12, 18, 0),
+      );
+      expect(service.isDateTimeLocked(DateTime(2026, 12, 12)), isTrue);
+      expect(service.isDateTimeLocked(DateTime(2026, 12, 11)), isFalse);
+      expect(service.timeUntilUnlock(DateTime(2026, 12, 12)), const Duration(hours: 3));
+      expect(
+        () => service.saveDraft(date: DateTime(2026, 12, 12), bodyMarkdown: 'Too early'),
+        throwsStateError,
+      );
+
+      // Past day still works retroactively.
+      await service.saveDraft(date: DateTime(2026, 12, 11), bodyMarkdown: 'Past draft');
+
+      // Setting unlock hour to 18:00 unlocks immediately.
+      await PreferencesService.instance.setMemoirLock(enabled: true, hour: 18, minute: 0);
+      expect(service.isDateTimeLocked(DateTime(2026, 12, 12)), isFalse);
+      await service.saveDraft(date: DateTime(2026, 12, 12), bodyMarkdown: 'Now open');
     });
   });
 }

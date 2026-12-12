@@ -412,5 +412,44 @@ void main() {
         ProteinBar.dismiss();
       },
     );
+
+    testWidgets(
+      'time lock hides today input before 9 PM, allows past dates, and unlocks reactively when preference changes',
+      (WidgetTester tester) async {
+        MemoirService.instance.configureForTesting(
+          directory: tempDir,
+          clock: () => DateTime(2026, 12, 12, 18, 0),
+        );
+
+        await tester.pumpWidget(_buildMemoirApp());
+        await _settleWithIo(tester);
+
+        // Before 9 PM: today is time-locked; editor & finalize controls are hidden.
+        expect(find.byKey(const ValueKey('memoir_time_locked_card')), findsOneWidget);
+        expect(find.byKey(const ValueKey('memoir_markdown_input')), findsNothing);
+        expect(find.byKey(const ValueKey('memoir_finalize_button')), findsNothing);
+        expect(find.text('Unlocks in 3h 0m'), findsOneWidget);
+
+        // Stepping back to yesterday unlocks the editor for retroactive entry.
+        await tester.tap(find.byKey(const ValueKey('memoir_prev_button')));
+        await _settleWithIo(tester);
+        expect(find.byKey(const ValueKey('memoir_time_locked_card')), findsNothing);
+        expect(find.byKey(const ValueKey('memoir_markdown_input')), findsOneWidget);
+
+        // Returning to today shows lock again, then changing unlock time to 18:00 unlocks immediately.
+        await tester.tap(find.byKey(const ValueKey('memoir_next_button')));
+        await _settleWithIo(tester);
+        expect(find.byKey(const ValueKey('memoir_time_locked_card')), findsOneWidget);
+
+        await PreferencesService.instance.setMemoirLock(
+          enabled: true,
+          hour: 18,
+          minute: 0,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('memoir_time_locked_card')), findsNothing);
+        expect(find.byKey(const ValueKey('memoir_markdown_input')), findsOneWidget);
+      },
+    );
   });
 }

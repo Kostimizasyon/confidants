@@ -1805,6 +1805,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching Confidants'**
   String get memoirMentionNoMatches;
+
+  /// No description provided for @memoirTimeLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir Time Lock'**
+  String get memoirTimeLockTitle;
+
+  /// No description provided for @memoirTimeLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock today\'s Memoir input until your chosen hour'**
+  String get memoirTimeLockSubtitle;
+
+  /// No description provided for @memoirTimeLockTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Time'**
+  String get memoirTimeLockTimeLabel;
+
+  /// No description provided for @memoirTimeLockEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir unlocks daily at {time}.'**
+  String memoirTimeLockEnabledToast(String time);
+
+  /// No description provided for @memoirTimeLockDisabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir time lock turned off.'**
+  String get memoirTimeLockDisabledToast;
+
+  /// No description provided for @memoirTimeLockedCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir Opens at {time}'**
+  String memoirTimeLockedCardTitle(String time);
+
+  /// No description provided for @memoirTimeLockedCardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s Memoir is locked until your reflection hour. You can still browse your score sheet or fill missed past days.'**
+  String get memoirTimeLockedCardBody;
+
+  /// No description provided for @memoirTimeLockedCountdownHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks in {hours}h {minutes}m'**
+  String memoirTimeLockedCountdownHours(int hours, int minutes);
+
+  /// No description provided for @memoirTimeLockedCountdownMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks in {minutes}m'**
+  String memoirTimeLockedCountdownMinutes(int minutes);
+
+  /// No description provided for @memoirTimeLockedViewCalendarButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Score Sheet'**
+  String get memoirTimeLockedViewCalendarButton;
 }
 
 class _AppLocalizationsDelegate

@@ -410,5 +410,36 @@
   "memoirMentionSectionFavorites": "Favorites",
   "memoirMentionSectionAll": "Confidants",
   "memoirMentionPickerHint": "Tag a Confidant",
-  "memoirMentionNoMatches": "No matching Confidants"
+  "memoirMentionNoMatches": "No matching Confidants",
+  "memoirTimeLockTitle": "Memoir Time Lock",
+  "memoirTimeLockSubtitle": "Lock today's Memoir input until your chosen hour",
+  "memoirTimeLockTimeLabel": "Unlock Time",
+  "memoirTimeLockEnabledToast": "Memoir unlocks daily at {time}.",
+  "@memoirTimeLockEnabledToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirTimeLockDisabledToast": "Memoir time lock turned off.",
+  "memoirTimeLockedCardTitle": "Memoir Opens at {time}",
+  "@memoirTimeLockedCardTitle": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirTimeLockedCardBody": "Today's Memoir is locked until your reflection hour. You can still browse your score sheet or fill missed past days.",
+  "memoirTimeLockedCountdownHours": "Unlocks in {hours}h {minutes}m",
+  "@memoirTimeLockedCountdownHours": {
+    "placeholders": {
+      "hours": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "memoirTimeLockedCountdownMinutes": "Unlocks in {minutes}m",
+  "@memoirTimeLockedCountdownMinutes": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "memoirTimeLockedViewCalendarButton": "Open Score Sheet"
 }

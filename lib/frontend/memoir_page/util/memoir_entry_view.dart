@@ -224,6 +224,11 @@ class MemoirEntryView extends StatefulWidget {
   final DateTime today;
   final MemoirEntry? entry;
   final bool isLoading;
+  final bool isTimeLocked;
+  final int unlockHour;
+  final int unlockMinute;
+  final Duration? timeUntilUnlock;
+  final VoidCallback? onOpenScoreSheet;
   final List<UserProfile> contacts;
   final Future<void> Function(String bodyMarkdown) onSaveDraft;
   final Future<void> Function(
@@ -238,6 +243,11 @@ class MemoirEntryView extends StatefulWidget {
     required this.today,
     required this.entry,
     required this.isLoading,
+    this.isTimeLocked = false,
+    this.unlockHour = 21,
+    this.unlockMinute = 0,
+    this.timeUntilUnlock,
+    this.onOpenScoreSheet,
     required this.contacts,
     required this.onSaveDraft,
     required this.onFinalizeRequested,
@@ -606,6 +616,112 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
     );
   }
 
+  Widget _buildTimeLockedView({
+    required BuildContext context,
+    required ThemeData theme,
+    required bool isDark,
+    required Color surfaceColor,
+    required Color borderColor,
+    required Color secondaryColor,
+    required Color accentColor,
+  }) {
+    final l10n = context.l10n;
+    final unlockTimeLabel = TimeOfDay(
+      hour: widget.unlockHour,
+      minute: widget.unlockMinute,
+    ).format(context);
+
+    final remaining = widget.timeUntilUnlock;
+    String? countdownLabel;
+    if (remaining != null) {
+      final totalMinutes = remaining.inMinutes.clamp(1, 24 * 60);
+      final hours = totalMinutes ~/ 60;
+      final minutes = totalMinutes % 60;
+      countdownLabel = hours > 0
+          ? l10n.memoirTimeLockedCountdownHours(hours, minutes)
+          : l10n.memoirTimeLockedCountdownMinutes(minutes);
+    }
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          key: const ValueKey('memoir_time_locked_card'),
+          constraints: const BoxConstraints(maxWidth: 380),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          decoration: BoxDecoration(
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  LucideIcons.clock,
+                  size: 26,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                l10n.memoirTimeLockedCardTitle(unlockTimeLabel),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.memoirTimeLockedCardBody,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: secondaryColor,
+                  height: 1.45,
+                ),
+              ),
+              if (countdownLabel != null) ...[
+                const SizedBox(height: 16),
+                _EntryStatusBadge(
+                  icon: LucideIcons.lock,
+                  label: countdownLabel,
+                  color: accentColor,
+                  isDark: isDark,
+                ),
+              ],
+              if (widget.onOpenScoreSheet != null) ...[
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  key: const ValueKey('memoir_time_locked_open_calendar'),
+                  onPressed: widget.onOpenScoreSheet,
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: borderColor),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.calendarDays, size: 16),
+                  label: Text(l10n.memoirTimeLockedViewCalendarButton),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -627,6 +743,18 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
         widget.date.month == widget.today.month &&
         widget.date.day == widget.today.day;
     final isLocked = _isLocked;
+
+    if (!isLocked && widget.isTimeLocked) {
+      return _buildTimeLockedView(
+        context: context,
+        theme: theme,
+        isDark: isDark,
+        surfaceColor: surfaceColor,
+        borderColor: borderColor,
+        secondaryColor: secondaryColor,
+        accentColor: accentColor,
+      );
+    }
     final showPreview = isLocked || _isPreviewMode;
     final currentText = isLocked
         ? (widget.entry?.bodyMarkdown ?? '')

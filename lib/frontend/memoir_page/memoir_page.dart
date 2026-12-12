@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +7,7 @@ import '../../data_models/memoir_entry.dart';
 import '../../data_models/user_profile.dart';
 import '../../services/database_helper.dart';
 import '../../services/memoir_service.dart';
+import '../../services/preferences_service.dart';
 import '../profiles_page/profile_detail_page.dart';
 import '../settings_page/settings_page.dart';
 import '../theme/app_colors.dart';
@@ -32,8 +34,11 @@ class MemoirPage extends StatefulWidget {
 class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   final MemoirService _service = MemoirService.instance;
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final PreferencesService _prefs = PreferencesService.instance;
   final GlobalKey<MemoirEntryViewState> _entryViewKey =
       GlobalKey<MemoirEntryViewState>();
+
+  Timer? _timeLockTicker;
 
   late DateTime _today;
   late DateTime _selectedDate;
@@ -53,12 +58,19 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     return raw.isBefore(MemoirEntry.minDate) ? MemoirEntry.minDate : raw;
   }
 
+  bool get _isSelectedDateTimeLocked =>
+      !(_activeEntry?.isFinalized ?? false) &&
+      _service.isDateTimeLocked(_selectedDate);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _service.revision.addListener(_onServiceRevisionChanged);
     _dbHelper.revision.addListener(_loadContacts);
+    _prefs.memoirLockEnabledNotifier.addListener(_onLockSettingsChanged);
+    _prefs.memoirLockHourNotifier.addListener(_onLockSettingsChanged);
+    _prefs.memoirLockMinuteNotifier.addListener(_onLockSettingsChanged);
 
     _today = _effectiveToday;
     _selectedDate = _today;
@@ -70,15 +82,41 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
         ? MemoirViewMode.monthScoreSheet
         : MemoirViewMode.dayEntry;
 
+    _syncTimeLockTicker();
     _bootstrap();
   }
 
   @override
   void dispose() {
+    _timeLockTicker?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _service.revision.removeListener(_onServiceRevisionChanged);
     _dbHelper.revision.removeListener(_loadContacts);
+    _prefs.memoirLockEnabledNotifier.removeListener(_onLockSettingsChanged);
+    _prefs.memoirLockHourNotifier.removeListener(_onLockSettingsChanged);
+    _prefs.memoirLockMinuteNotifier.removeListener(_onLockSettingsChanged);
     super.dispose();
+  }
+
+  void _onLockSettingsChanged() {
+    if (!mounted) return;
+    _syncTimeLockTicker();
+    setState(() {});
+  }
+
+  void _syncTimeLockTicker() {
+    _timeLockTicker?.cancel();
+    _timeLockTicker = null;
+    if (_viewMode == MemoirViewMode.dayEntry && _isSelectedDateTimeLocked) {
+      _timeLockTicker = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!mounted) return;
+        if (!_isSelectedDateTimeLocked) {
+          _timeLockTicker?.cancel();
+          _timeLockTicker = null;
+        }
+        setState(() {});
+      });
+    }
   }
 
   @override
@@ -339,6 +377,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = prev.year;
           _focusedMonth = prev.month;
         });
+        _syncTimeLockTicker();
         await _loadSelectedEntry();
         break;
       case MemoirViewMode.monthScoreSheet:
@@ -375,6 +414,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedYear = next.year;
           _focusedMonth = next.month;
         });
+        _syncTimeLockTicker();
         await _loadSelectedEntry();
         break;
       case MemoirViewMode.monthScoreSheet:
@@ -404,6 +444,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedMonth = _selectedDate.month;
           _viewMode = MemoirViewMode.monthScoreSheet;
         });
+        _syncTimeLockTicker();
         await _loadMonthSummaries();
         break;
       case MemoirViewMode.monthScoreSheet:
@@ -439,6 +480,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
       _focusedMonth = normalized.month;
       _viewMode = MemoirViewMode.dayEntry;
     });
+    _syncTimeLockTicker();
     _loadSelectedEntry();
   }
 
@@ -531,7 +573,8 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    if (_viewMode == MemoirViewMode.dayEntry)
+                    if (_viewMode == MemoirViewMode.dayEntry &&
+                        !_isSelectedDateTimeLocked)
                       IconButton(
                         key: const ValueKey('memoir_share_button'),
                         tooltip: l10n.memoirShareTooltip,
@@ -606,6 +649,20 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
             today: _today,
             entry: _activeEntry,
             isLoading: _isLoadingEntry,
+            isTimeLocked: _isSelectedDateTimeLocked,
+            unlockHour: _prefs.memoirLockHour,
+            unlockMinute: _prefs.memoirLockMinute,
+            timeUntilUnlock: _service.timeUntilUnlock(_selectedDate),
+            onOpenScoreSheet: () {
+              _userChangedMode = true;
+              setState(() {
+                _focusedYear = _selectedDate.year;
+                _focusedMonth = _selectedDate.month;
+                _viewMode = MemoirViewMode.monthScoreSheet;
+              });
+              _syncTimeLockTicker();
+              _loadMonthSummaries();
+            },
             contacts: _contacts,
             onSaveDraft: _handleSaveDraft,
             onFinalizeRequested: _handleFinalizeRequested,

@@ -19,6 +19,9 @@ class PreferencesService {
   static const String _keyMemoirReminderEnabled = 'memoir_reminder_enabled';
   static const String _keyMemoirReminderHour = 'memoir_reminder_hour';
   static const String _keyMemoirReminderMinute = 'memoir_reminder_minute';
+  static const String _keyMemoirLockEnabled = 'memoir_lock_enabled';
+  static const String _keyMemoirLockHour = 'memoir_lock_hour';
+  static const String _keyMemoirLockMinute = 'memoir_lock_minute';
   static const String defaultOllamaBaseUrl = 'http://127.0.0.1:11434';
 
   SharedPreferences? _prefs;
@@ -42,6 +45,10 @@ class PreferencesService {
       ValueNotifier<bool>(false);
   final ValueNotifier<int> memoirReminderHourNotifier = ValueNotifier<int>(21);
   final ValueNotifier<int> memoirReminderMinuteNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<bool> memoirLockEnabledNotifier =
+      ValueNotifier<bool>(true);
+  final ValueNotifier<int> memoirLockHourNotifier = ValueNotifier<int>(21);
+  final ValueNotifier<int> memoirLockMinuteNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> appRefreshRevision = ValueNotifier<int>(0);
 
   Future<void> init() async {
@@ -70,6 +77,11 @@ class PreferencesService {
         _prefs!.getInt(_keyMemoirReminderHour) ?? 21;
     memoirReminderMinuteNotifier.value =
         _prefs!.getInt(_keyMemoirReminderMinute) ?? 0;
+    memoirLockEnabledNotifier.value =
+        _prefs!.getBool(_keyMemoirLockEnabled) ?? true;
+    memoirLockHourNotifier.value = _prefs!.getInt(_keyMemoirLockHour) ?? 21;
+    memoirLockMinuteNotifier.value =
+        _prefs!.getInt(_keyMemoirLockMinute) ?? 0;
   }
 
   bool get isDarkMode => isDarkModeNotifier.value;
@@ -99,6 +111,12 @@ class PreferencesService {
   int get memoirReminderHour => memoirReminderHourNotifier.value;
 
   int get memoirReminderMinute => memoirReminderMinuteNotifier.value;
+
+  bool get memoirLockEnabled => memoirLockEnabledNotifier.value;
+
+  int get memoirLockHour => memoirLockHourNotifier.value;
+
+  int get memoirLockMinute => memoirLockMinuteNotifier.value;
 
   /// Fast 0 ms check against the in-memory/SharedPreferences finalized date flag.
   bool isMemoirFinalizedForDateFast(String dateKey) =>
@@ -140,6 +158,26 @@ class PreferencesService {
       final clampedMinute = minute.clamp(0, 59);
       await prefs.setInt(_keyMemoirReminderMinute, clampedMinute);
       memoirReminderMinuteNotifier.value = clampedMinute;
+    }
+  }
+
+  Future<void> setMemoirLock({
+    required bool enabled,
+    int? hour,
+    int? minute,
+  }) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    await prefs.setBool(_keyMemoirLockEnabled, enabled);
+    memoirLockEnabledNotifier.value = enabled;
+    if (hour != null) {
+      final clampedHour = hour.clamp(0, 23);
+      await prefs.setInt(_keyMemoirLockHour, clampedHour);
+      memoirLockHourNotifier.value = clampedHour;
+    }
+    if (minute != null) {
+      final clampedMinute = minute.clamp(0, 59);
+      await prefs.setInt(_keyMemoirLockMinute, clampedMinute);
+      memoirLockMinuteNotifier.value = clampedMinute;
     }
   }
 

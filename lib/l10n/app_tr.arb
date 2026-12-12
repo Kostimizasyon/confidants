@@ -408,5 +408,36 @@
   "memoirMentionSectionFavorites": "Favoriler",
   "memoirMentionSectionAll": "Confidants",
   "memoirMentionPickerHint": "Bir Confidant etiketle",
-  "memoirMentionNoMatches": "Eşleşen Confidant yok"
+  "memoirMentionNoMatches": "Eşleşen Confidant yok",
+  "memoirTimeLockTitle": "Memoir Saat Kilidi",
+  "memoirTimeLockSubtitle": "Bugünün Memoir girişini belirlediğiniz saate kadar kilitleyin",
+  "memoirTimeLockTimeLabel": "Açılış Saati",
+  "memoirTimeLockEnabledToast": "Memoir her gün {time} saatinde açılacak.",
+  "@memoirTimeLockEnabledToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirTimeLockDisabledToast": "Memoir saat kilidi kapatıldı.",
+  "memoirTimeLockedCardTitle": "Memoir {time} Saatinde Açılır",
+  "@memoirTimeLockedCardTitle": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirTimeLockedCardBody": "Bugünün Memoir kaydı değerlendirme saatinize kadar kilitli. Puan tablonuza göz atabilir veya boş geçmiş günleri doldurabilirsiniz.",
+  "memoirTimeLockedCountdownHours": "{hours} sa {minutes} dk sonra açılır",
+  "@memoirTimeLockedCountdownHours": {
+    "placeholders": {
+      "hours": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "memoirTimeLockedCountdownMinutes": "{minutes} dk sonra açılır",
+  "@memoirTimeLockedCountdownMinutes": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "memoirTimeLockedViewCalendarButton": "Puan Tablosunu Aç"
 }
