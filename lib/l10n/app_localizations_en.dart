@@ -967,4 +967,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memoirReminderNotifBody =>
       'You haven\'t logged today\'s Memoir yet. Take a moment to reflect and score your day.';
+
+  @override
+  String get memoirMentionSectionFavorites => 'Favorites';
+
+  @override
+  String get memoirMentionSectionAll => 'Confidants';
+
+  @override
+  String get memoirMentionPickerHint => 'Tag a Confidant';
+
+  @override
+  String get memoirMentionNoMatches => 'No matching Confidants';
 }

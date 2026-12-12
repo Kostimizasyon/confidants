@@ -7,6 +7,7 @@ import '../../../data_models/memoir_entry.dart';
 import '../../../data_models/user_profile.dart';
 import '../../../services/memoir_service.dart';
 import '../../theme/app_colors.dart';
+import '../../util/avatar_icon_helper.dart';
 import '../../util/l10n_extensions.dart';
 
 /// Custom [TextEditingController] that live-styles Markdown tokens (`# headings`,
@@ -263,6 +264,7 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
   /// Active `@query` range when cursor sits at an `@` mention token.
   int? _mentionStartOffset;
   String? _mentionQuery;
+  bool _mentionPopupDismissed = false;
 
   bool get _isLocked => widget.entry?.isFinalized == true;
 
@@ -307,6 +309,7 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
       _hasSavedAtLeastOnce = incoming.isNotEmpty;
       _mentionStartOffset = null;
       _mentionQuery = null;
+      _mentionPopupDismissed = false;
       if (dateChanged || oldKey != newKey) {
         _explicitMentions.clear();
         _isPreviewMode = false;
@@ -406,34 +409,34 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
         setState(() {
           _mentionStartOffset = tokenStart;
           _mentionQuery = query;
+          _mentionPopupDismissed = false;
         });
       }
     } else if (_mentionQuery != null) {
       setState(() {
         _mentionStartOffset = null;
         _mentionQuery = null;
+        _mentionPopupDismissed = false;
       });
     }
   }
 
-  List<UserProfile> get _matchingMentionContacts {
+  List<MemoirFuzzyContactMatch> get _fuzzyMentionMatches {
     final query = _mentionQuery;
-    if (query == null) return const <UserProfile>[];
-    final folded = MemoirService.foldForMatching(query.trim());
-    if (folded.isEmpty) {
-      return widget.contacts.take(6).toList();
+    if (query == null || _mentionPopupDismissed) {
+      return const <MemoirFuzzyContactMatch>[];
     }
-    return widget.contacts
-        .where((p) {
-          final nameMatch =
-              MemoirService.foldForMatching(p.name).contains(folded);
-          final nickMatch = p.nickname != null &&
-              MemoirService.foldForMatching(p.nickname!).contains(folded);
-          return nameMatch || nickMatch;
-        })
-        .take(6)
-        .toList();
+    return MemoirService.fuzzySearchContacts(
+      rawQuery: query,
+      profiles: widget.contacts,
+    );
   }
+
+  bool get _showMentionPopup =>
+      !_isLocked &&
+      !_isPreviewMode &&
+      _mentionQuery != null &&
+      !_mentionPopupDismissed;
 
   void _selectMentionContact(UserProfile profile) {
     final start = _mentionStartOffset;
@@ -629,8 +632,10 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
         ? (widget.entry?.bodyMarkdown ?? '')
         : _controller.text;
     final interactions = widget.entry?.interactions ?? const <MemoirInteraction>[];
-    final mentionSuggestions =
-        (!isLocked && !showPreview) ? _matchingMentionContacts : const <UserProfile>[];
+    final showMentionPopup = _showMentionPopup;
+    final fuzzyMatches = showMentionPopup
+        ? _fuzzyMentionMatches
+        : const <MemoirFuzzyContactMatch>[];
 
     return Column(
       children: [
@@ -907,42 +912,13 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
                 ),
         ),
 
-        // Inline @ mention autocomplete strip (unlocked Write mode only)
-        if (mentionSuggestions.isNotEmpty)
-          Container(
-            height: 44,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: accentColor.withValues(alpha: 0.55)),
-            ),
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: mentionSuggestions.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                final contact = mentionSuggestions[index];
-                return ActionChip(
-                  key: ValueKey(
-                    'memoir_mention_option_${contact.id ?? contact.name}',
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  avatar: Icon(LucideIcons.atSign, size: 13, color: accentColor),
-                  label: Text(
-                    contact.nickname != null && contact.nickname!.isNotEmpty
-                        ? '${contact.name} (${contact.nickname})'
-                        : contact.name,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  onPressed: () => _selectMentionContact(contact),
-                );
-              },
-            ),
+        // Vertical fuzzy-finder @ mention palette (unlocked Write mode only)
+        if (showMentionPopup)
+          _MentionFuzzyFinderPopup(
+            query: _mentionQuery ?? '',
+            matches: fuzzyMatches,
+            onSelect: _selectMentionContact,
+            onDismiss: () => setState(() => _mentionPopupDismissed = true),
           ),
 
         // Markdown formatting toolbar (unlocked Write mode only)
@@ -1180,6 +1156,263 @@ class _EntryStatusBadge extends StatelessWidget {
                 ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Command-palette style vertical fuzzy-finder popup triggered when typing `@`.
+class _MentionFuzzyFinderPopup extends StatelessWidget {
+  final String query;
+  final List<MemoirFuzzyContactMatch> matches;
+  final ValueChanged<UserProfile> onSelect;
+  final VoidCallback onDismiss;
+
+  const _MentionFuzzyFinderPopup({
+    required this.query,
+    required this.matches,
+    required this.onSelect,
+    required this.onDismiss,
+  });
+
+  String _subtitleFor(UserProfile profile) {
+    final parts = <String>[];
+    final nick = profile.nickname?.trim() ?? '';
+    if (nick.isNotEmpty) parts.add(nick);
+    final noteFirstLine = profile.notesToRemember
+        .split('\n')
+        .map((l) => l.trim())
+        .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+    if (noteFirstLine.isNotEmpty) {
+      parts.add(noteFirstLine);
+    } else if (profile.phoneNumber.trim().isNotEmpty) {
+      parts.add(profile.phoneNumber.trim());
+    }
+    return parts.join(' · ');
+  }
+
+  TextSpan _buildHighlightedName(
+    String name,
+    Set<int> matchedIndices, {
+    required TextStyle normalStyle,
+    required TextStyle highlightStyle,
+  }) {
+    if (matchedIndices.isEmpty) {
+      return TextSpan(text: name, style: normalStyle);
+    }
+    final spans = <InlineSpan>[];
+    for (var i = 0; i < name.length; i++) {
+      spans.add(
+        TextSpan(
+          text: name[i],
+          style: matchedIndices.contains(i) ? highlightStyle : normalStyle,
+        ),
+      );
+    }
+    return TextSpan(children: spans);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final panelBg = isDark ? AppColors.navBarDark : AppColors.surfaceLight;
+    final borderColor =
+        isDark ? AppColors.navBarBorderDark : AppColors.borderLight;
+    final secondaryColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final primaryColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    final accentColor =
+        isDark ? AppColors.accentHighlight : AppColors.primaryDarkBlue;
+    final activeRowBg = isDark
+        ? AppColors.secondaryDarkBlue.withValues(alpha: 0.72)
+        : AppColors.primaryDarkBlue.withValues(alpha: 0.08);
+
+    final favoriteMatches =
+        matches.where((m) => m.profile.isFavorite).toList();
+    final otherMatches =
+        matches.where((m) => !m.profile.isFavorite).toList();
+    final topProfileKey = matches.isNotEmpty
+        ? (matches.first.profile.id ?? matches.first.profile.name)
+        : null;
+
+    Widget buildSectionHeader(String title) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Text(
+          title,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: secondaryColor.withValues(alpha: 0.85),
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+          ),
+        ),
+      );
+    }
+
+    Widget buildRow(MemoirFuzzyContactMatch match) {
+      final profile = match.profile;
+      final subtitle = _subtitleFor(profile);
+      final isHighlighted =
+          (profile.id ?? profile.name) == topProfileKey;
+      final normalStyle = theme.textTheme.bodyMedium!.copyWith(
+        color: primaryColor,
+        fontWeight: FontWeight.w600,
+        fontSize: 13.5,
+      );
+      final highlightStyle = normalStyle.copyWith(
+        color: isDark ? AppColors.gradientSkyStart : AppColors.primaryDarkBlue,
+        fontWeight: FontWeight.w800,
+      );
+
+      return Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          key: ValueKey('memoir_mention_option_${profile.id ?? profile.name}'),
+          onTap: () => onSelect(profile),
+          child: Container(
+            color: isHighlighted ? activeRowBg : AppColors.transparent,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(
+                  AvatarIconHelper.resolve(profile.avatarIcon),
+                  size: 16,
+                  color: isHighlighted ? accentColor : secondaryColor,
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  flex: subtitle.isEmpty ? 1 : 0,
+                  child: RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: _buildHighlightedName(
+                      profile.name,
+                      match.matchedNameIndices,
+                      normalStyle: normalStyle,
+                      highlightStyle: highlightStyle,
+                    ),
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: secondaryColor.withValues(alpha: 0.85),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      key: const ValueKey('memoir_mention_popup'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      constraints: const BoxConstraints(maxHeight: 215),
+      decoration: BoxDecoration(
+        color: panelBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.10),
+            blurRadius: 16,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(13),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Compact filter header
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: borderColor.withValues(alpha: 0.7)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.atSign, size: 13, color: accentColor),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      query.isEmpty ? l10n.memoirMentionPickerHint : '@$query',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: query.isEmpty ? secondaryColor : accentColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    key: const ValueKey('memoir_mention_dismiss'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onDismiss,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        LucideIcons.x,
+                        size: 14,
+                        color: secondaryColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (matches.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
+                ),
+                child: Text(
+                  l10n.memoirMentionNoMatches,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: secondaryColor,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (favoriteMatches.isNotEmpty) ...[
+                        buildSectionHeader(l10n.memoirMentionSectionFavorites),
+                        for (final m in favoriteMatches) buildRow(m),
+                      ],
+                      if (otherMatches.isNotEmpty) ...[
+                        buildSectionHeader(l10n.memoirMentionSectionAll),
+                        for (final m in otherMatches) buildRow(m),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

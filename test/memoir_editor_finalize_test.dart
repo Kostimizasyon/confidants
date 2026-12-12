@@ -111,6 +111,63 @@ void main() {
       ]);
       expect(detected.map((i) => i.profileId).toList(), [1, 2]);
     });
+
+    test('fuzzySearchContacts matches initials, subsequences, Turkish chars, and ranks best matches first', () {
+      final profiles = [
+        const UserProfile(
+          id: 1,
+          profileHash: 'h1',
+          name: 'Alex Mercer',
+          nickname: 'Al',
+          phoneNumber: '+1 555 0001',
+          isFavorite: true,
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+        const UserProfile(
+          id: 2,
+          profileHash: 'h2',
+          name: 'Şeyma Kaya',
+          nickname: 'Seym',
+          phoneNumber: '+90 555 0002',
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+        const UserProfile(
+          id: 3,
+          profileHash: 'h3',
+          name: 'Deniz Arslan',
+          phoneNumber: '+90 555 0003',
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+      ];
+
+      // Subsequence initials: "am" -> "Alex Mercer" (indices 0 and 5).
+      final amMatches = MemoirService.fuzzySearchContacts(
+        rawQuery: 'am',
+        profiles: profiles,
+      );
+      expect(amMatches.length, 1);
+      expect(amMatches.first.profile.name, 'Alex Mercer');
+      expect(amMatches.first.matchedNameIndices, {0, 5});
+
+      // Turkish-folded subsequence: "sk" -> "Şeyma Kaya".
+      final skMatches = MemoirService.fuzzySearchContacts(
+        rawQuery: 'sk',
+        profiles: profiles,
+      );
+      expect(skMatches.length, 1);
+      expect(skMatches.first.profile.name, 'Şeyma Kaya');
+
+      // Empty query returns favorites first.
+      final all = MemoirService.fuzzySearchContacts(
+        rawQuery: '',
+        profiles: profiles,
+      );
+      expect(all.first.profile.name, 'Alex Mercer');
+      expect(all.length, 3);
+    });
   });
 
   group('Chunk 3: Markdown editor, toolbar, preview & share', () {
@@ -195,11 +252,12 @@ void main() {
         await tester.pumpWidget(_buildMemoirApp());
         await _settleWithIo(tester);
 
-        // Type "@al" to trigger inline Confidant mention popup.
+        // Type "@am" (fuzzy initials!) to trigger vertical fuzzy-finder mention popup.
         final inputFinder = find.byKey(const ValueKey('memoir_markdown_input'));
-        await tester.enterText(inputFinder, 'Met @al');
+        await tester.enterText(inputFinder, 'Met @am');
         await tester.pump();
 
+        expect(find.byKey(const ValueKey('memoir_mention_popup')), findsOneWidget);
         final alexOption = find.byKey(ValueKey('memoir_mention_option_$alexId'));
         expect(alexOption, findsOneWidget);
         await tester.tap(alexOption);

@@ -972,4 +972,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get memoirReminderNotifBody =>
       'Bugünün Memoir kaydını henüz doldurmadınız. Gününüzü değerlendirmek ve puanlamak için bir dakikanızı ayırın.';
+
+  @override
+  String get memoirMentionSectionFavorites => 'Favoriler';
+
+  @override
+  String get memoirMentionSectionAll => 'Confidants';
+
+  @override
+  String get memoirMentionPickerHint => 'Bir Confidant etiketle';
+
+  @override
+  String get memoirMentionNoMatches => 'Eşleşen Confidant yok';
 }

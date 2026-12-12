@@ -7,8 +7,8 @@ import '../../data_models/user_profile.dart';
 import '../../services/database_helper.dart';
 import '../../services/memoir_service.dart';
 import '../profiles_page/profile_detail_page.dart';
+import '../settings_page/settings_page.dart';
 import '../theme/app_colors.dart';
-import '../util/custom_app_bar.dart';
 import '../util/l10n_extensions.dart';
 import '../util/proteinbar.dart';
 import 'util/memoir_calendar.dart';
@@ -502,39 +502,70 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
     return Scaffold(
-      appBar: CustomAppBar.memoir(
-        titleWidget: _MemoirTopDateBar(
-          label: _pillLabel(context),
-          canGoPrev: _canGoPrev,
-          canGoNext: _canGoNext,
-          prevTooltip: _prevTooltip(context),
-          nextTooltip: _nextTooltip(context),
-          onPrev: _handlePrevArrow,
-          onNext: _handleNextArrow,
-          onPillTap: _handlePillTap,
-          surfaceColor: surfaceColor,
-          borderColor: borderColor,
-          fgColor: fgColor,
-          disabledColor: secondaryColor.withValues(alpha: 0.35),
-          mode: _viewMode,
-        ),
-        actions: [
-          if (_viewMode == MemoirViewMode.dayEntry)
-            IconButton(
-              key: const ValueKey('memoir_share_button'),
-              tooltip: l10n.memoirShareTooltip,
-              onPressed: _handleShareEntry,
-              icon: Icon(LucideIcons.share2, size: 20, color: fgColor),
-            ),
-        ],
-      ),
       body: SafeArea(
-        top: false,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          child: _buildActiveBody(context),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _MemoirTopDateBar(
+                          label: _pillLabel(context),
+                          canGoPrev: _canGoPrev,
+                          canGoNext: _canGoNext,
+                          prevTooltip: _prevTooltip(context),
+                          nextTooltip: _nextTooltip(context),
+                          onPrev: _handlePrevArrow,
+                          onNext: _handleNextArrow,
+                          onPillTap: _handlePillTap,
+                          surfaceColor: surfaceColor,
+                          borderColor: borderColor,
+                          fgColor: fgColor,
+                          disabledColor: secondaryColor.withValues(alpha: 0.35),
+                          mode: _viewMode,
+                        ),
+                      ),
+                    ),
+                    if (_viewMode == MemoirViewMode.dayEntry)
+                      IconButton(
+                        key: const ValueKey('memoir_share_button'),
+                        tooltip: l10n.memoirShareTooltip,
+                        onPressed: _handleShareEntry,
+                        icon: Icon(LucideIcons.share2, size: 20, color: fgColor),
+                      ),
+                    IconButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SettingsPage(),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        LucideIcons.ellipsisVertical,
+                        size: 22,
+                        color: fgColor,
+                      ),
+                      tooltip: l10n.settingsTooltip,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: _buildActiveBody(context),
+              ),
+            ),
+          ],
         ),
       ),
     );

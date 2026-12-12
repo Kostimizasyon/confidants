@@ -1781,6 +1781,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You haven\'t logged today\'s Memoir yet. Take a moment to reflect and score your day.'**
   String get memoirReminderNotifBody;
+
+  /// No description provided for @memoirMentionSectionFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get memoirMentionSectionFavorites;
+
+  /// No description provided for @memoirMentionSectionAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidants'**
+  String get memoirMentionSectionAll;
+
+  /// No description provided for @memoirMentionPickerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag a Confidant'**
+  String get memoirMentionPickerHint;
+
+  /// No description provided for @memoirMentionNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching Confidants'**
+  String get memoirMentionNoMatches;
 }
 
 class _AppLocalizationsDelegate

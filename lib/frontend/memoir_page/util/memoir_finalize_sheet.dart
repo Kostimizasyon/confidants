@@ -191,32 +191,39 @@ class _MemoirFinalizeSheetState extends State<MemoirFinalizeSheet> {
             right: BorderSide(color: borderColor),
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: borderColor,
-                    borderRadius: BorderRadius.circular(2),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: borderColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: switch (_step) {
+                      _FinalizeStep.interactions =>
+                        _buildInteractionsStep(context),
+                      _FinalizeStep.score => _buildScoreStep(context),
+                      _FinalizeStep.confirmLock =>
+                        _buildConfirmLockStep(context),
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: switch (_step) {
-                  _FinalizeStep.interactions => _buildInteractionsStep(context),
-                  _FinalizeStep.score => _buildScoreStep(context),
-                  _FinalizeStep.confirmLock => _buildConfirmLockStep(context),
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),

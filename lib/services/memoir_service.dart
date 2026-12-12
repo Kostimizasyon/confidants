@@ -11,6 +11,21 @@ import 'preferences_service.dart';
 
 typedef MemoirShareCallback = Future<void> Function(File file, String subject);
 
+/// Ranked result returned by [MemoirService.fuzzySearchContacts] for `@` mentions.
+class MemoirFuzzyContactMatch {
+  final UserProfile profile;
+  final int score;
+
+  /// Character indices inside [UserProfile.name] matched by the fuzzy query.
+  final Set<int> matchedNameIndices;
+
+  const MemoirFuzzyContactMatch({
+    required this.profile,
+    required this.score,
+    this.matchedNameIndices = const <int>{},
+  });
+}
+
 /// Parsed representation of a Memoir `.md` file on disk.
 class ParsedMemoirMarkdown {
   final String? dateKey;
@@ -448,6 +463,134 @@ class MemoirService {
     }
 
     return result;
+  }
+
+  /// Fuzzy-searches [profiles] by [rawQuery] across name & nickname using
+  /// Turkish-aware subsequence scoring (e.g. `am` -> `Alex Mercer`, `sm` -> `Şeyma`).
+  static List<MemoirFuzzyContactMatch> fuzzySearchContacts({
+    required String rawQuery,
+    required List<UserProfile> profiles,
+    int limit = 12,
+  }) {
+    final query = foldForMatching(rawQuery.trim());
+    if (query.isEmpty) {
+      final sorted = List<UserProfile>.from(profiles)
+        ..sort((a, b) {
+          if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+          return foldForMatching(a.name).compareTo(foldForMatching(b.name));
+        });
+      return sorted
+          .take(limit)
+          .map((p) => MemoirFuzzyContactMatch(profile: p, score: p.isFavorite ? 10 : 0))
+          .toList();
+    }
+
+    final matches = <MemoirFuzzyContactMatch>[];
+    for (final profile in profiles) {
+      final nameResult = _fuzzyScoreText(query, profile.name);
+      final nick = profile.nickname?.trim() ?? '';
+      final nickResult =
+          nick.isNotEmpty ? _fuzzyScoreText(query, nick) : null;
+
+      if (nameResult == null && nickResult == null) continue;
+
+      final bestScore = (() {
+        final ns = nameResult?.score;
+        final ks = nickResult != null ? nickResult.score - 4 : null;
+        if (ns != null && ks != null) return ns >= ks ? ns : ks;
+        return ns ?? ks!;
+      })();
+
+      matches.add(
+        MemoirFuzzyContactMatch(
+          profile: profile,
+          score: bestScore + (profile.isFavorite ? 6 : 0),
+          matchedNameIndices: nameResult?.indices ?? const <int>{},
+        ),
+      );
+    }
+
+    matches.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      if (a.profile.isFavorite != b.profile.isFavorite) {
+        return a.profile.isFavorite ? -1 : 1;
+      }
+      return foldForMatching(a.profile.name)
+          .compareTo(foldForMatching(b.profile.name));
+    });
+
+    return matches.take(limit).toList();
+  }
+
+  /// Subsequence fuzzy scorer returning null when [foldedQuery] is not a
+  /// subsequence of [originalText]. Rewards prefix, word-boundary, and
+  /// consecutive-character runs.
+  static ({int score, Set<int> indices})? _fuzzyScoreText(
+    String foldedQuery,
+    String originalText,
+  ) {
+    final foldedTarget = foldForMatching(originalText);
+    if (foldedQuery.isEmpty || foldedTarget.isEmpty) return null;
+
+    // Fast path: prefer contiguous substring positions when present.
+    final contiguousStart = foldedTarget.indexOf(foldedQuery);
+    if (contiguousStart != -1) {
+      final indices = <int>{
+        for (var i = 0; i < foldedQuery.length; i++) contiguousStart + i,
+      };
+      var score = 100 + foldedQuery.length * 12;
+      if (contiguousStart == 0) score += 60;
+      if (foldedTarget == foldedQuery) score += 80;
+      if (contiguousStart > 0 &&
+          RegExp(r'[\s\-_.]').hasMatch(foldedTarget[contiguousStart - 1])) {
+        score += 30;
+      }
+      score -= contiguousStart;
+      return (score: score, indices: indices);
+    }
+
+    // Subsequence greedy match preferring word boundaries.
+    final matched = <int>[];
+    var targetIdx = 0;
+    for (var qi = 0; qi < foldedQuery.length; qi++) {
+      final qChar = foldedQuery[qi];
+      var foundIdx = -1;
+      var boundaryFoundIdx = -1;
+      for (var ti = targetIdx; ti < foldedTarget.length; ti++) {
+        if (foldedTarget[ti] == qChar) {
+          if (foundIdx == -1) foundIdx = ti;
+          final isBoundary = ti == 0 ||
+              RegExp(r'[\s\-_.]').hasMatch(foldedTarget[ti - 1]);
+          if (isBoundary) {
+            boundaryFoundIdx = ti;
+            break;
+          }
+        }
+      }
+      final chosen = boundaryFoundIdx != -1 ? boundaryFoundIdx : foundIdx;
+      if (chosen == -1) return null;
+      matched.add(chosen);
+      targetIdx = chosen + 1;
+    }
+
+    var score = 40;
+    for (var i = 0; i < matched.length; i++) {
+      final pos = matched[i];
+      if (pos == 0) score += 25;
+      if (pos > 0 && RegExp(r'[\s\-_.]').hasMatch(foldedTarget[pos - 1])) {
+        score += 22;
+      }
+      if (i > 0) {
+        final gap = pos - matched[i - 1] - 1;
+        if (gap == 0) {
+          score += 14;
+        } else {
+          score -= gap.clamp(0, 10);
+        }
+      }
+    }
+    return (score: score, indices: matched.toSet());
   }
 
   void _assertSelectableDate(DateTime normalizedDate) {

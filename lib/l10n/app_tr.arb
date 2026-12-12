@@ -404,5 +404,9 @@
   "memoirReminderNotifChannelName": "Memoir Hatırlatıcıları",
   "memoirReminderNotifChannelDesc": "Günlük Memoir kaydınızı doldurmanız için hatırlatıcılar",
   "memoirReminderNotifTitle": "Memoir zamanı",
-  "memoirReminderNotifBody": "Bugünün Memoir kaydını henüz doldurmadınız. Gününüzü değerlendirmek ve puanlamak için bir dakikanızı ayırın."
+  "memoirReminderNotifBody": "Bugünün Memoir kaydını henüz doldurmadınız. Gününüzü değerlendirmek ve puanlamak için bir dakikanızı ayırın.",
+  "memoirMentionSectionFavorites": "Favoriler",
+  "memoirMentionSectionAll": "Confidants",
+  "memoirMentionPickerHint": "Bir Confidant etiketle",
+  "memoirMentionNoMatches": "Eşleşen Confidant yok"
 }

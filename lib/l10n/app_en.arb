@@ -406,5 +406,9 @@
   "memoirReminderNotifChannelName": "Memoir Reminders",
   "memoirReminderNotifChannelDesc": "Daily reminders to fill out your Memoir entry",
   "memoirReminderNotifTitle": "Time for your Memoir",
-  "memoirReminderNotifBody": "You haven't logged today's Memoir yet. Take a moment to reflect and score your day."
+  "memoirReminderNotifBody": "You haven't logged today's Memoir yet. Take a moment to reflect and score your day.",
+  "memoirMentionSectionFavorites": "Favorites",
+  "memoirMentionSectionAll": "Confidants",
+  "memoirMentionPickerHint": "Tag a Confidant",
+  "memoirMentionNoMatches": "No matching Confidants"
 }
