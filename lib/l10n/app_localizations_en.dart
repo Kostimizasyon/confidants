@@ -1019,4 +1019,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoirTimeLockedViewCalendarButton => 'Open Score Sheet';
+
+  @override
+  String get memoirShareSheetTitle => 'Share Memoir';
+
+  @override
+  String get memoirShareSheetSubtitle =>
+      'Choose what to hide before exporting your Markdown file.';
+
+  @override
+  String get memoirShareHideScoreTitle => 'Hide score';
+
+  @override
+  String memoirShareHideScoreSubtitle(int score) {
+    return 'Omit your $score / 100 rating from the shared file';
+  }
+
+  @override
+  String get memoirShareNoScoreSubtitle => 'No score recorded in this entry';
+
+  @override
+  String get memoirShareHideInteractionsTitle => 'Hide people\'s thoughts';
+
+  @override
+  String memoirShareHideInteractionsSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Omit your reflections about $count people',
+      one: 'Omit your reflection about 1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoirShareNoInteractionsSubtitle =>
+      'No people reflections in this entry';
+
+  @override
+  String get memoirShareConfirmButton => 'Share Markdown';
 }

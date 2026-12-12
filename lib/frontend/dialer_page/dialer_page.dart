@@ -174,6 +174,12 @@ class _DialerPageState extends State<DialerPage> {
       return;
     }
 
+    final formattedNumber = ContactIndex.formatPhoneDisplay(entry.number);
+    final hasName = (entry.matchedConfidant != null &&
+            entry.matchedConfidant!.name.trim().isNotEmpty) ||
+        (entry.cachedName != null && entry.cachedName!.trim().isNotEmpty);
+    final sheetTitle = hasName ? entry.displayTitle : formattedNumber;
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
@@ -190,7 +196,7 @@ class _DialerPageState extends State<DialerPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   child: Text(
-                    entry.displayTitle,
+                    sheetTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -215,7 +221,7 @@ class _DialerPageState extends State<DialerPage> {
                 ListTile(
                   leading: const Icon(LucideIcons.copy, color: AppColors.textSecondaryDark),
                   title: Text(l10n.fieldPhone),
-                  subtitle: Text(entry.number),
+                  subtitle: Text(formattedNumber),
                   onTap: () {
                     Navigator.of(bottomSheetContext).pop();
                     Clipboard.setData(ClipboardData(text: entry.number));
@@ -425,7 +431,7 @@ class _DialerPageState extends State<DialerPage> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    _input,
+                    ContactIndex.formatPhoneDisplay(_input),
                     maxLines: 1,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.w400,

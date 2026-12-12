@@ -136,9 +136,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Starts in read-only island view mode: displays name & phone without TextFields
+      // Starts in read-only island view mode: displays name & formatted phone without TextFields
       expect(find.text('Annem'), findsOneWidget);
-      expect(find.text('+905551112233'), findsOneWidget);
+      expect(find.text('+90 555 111 22 33'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
 
       // Tap the Edit button in the floating bottom capsule bar
@@ -147,8 +147,16 @@ void main() {
       await tester.tap(editBtn);
       await tester.pumpAndSettle();
 
-      // Fields transition in-place to clickable TextFields
+      // Fields transition in-place to clickable TextFields and phone formats live
       expect(find.byType(TextField), findsWidgets);
+      final phoneField = find.widgetWithText(TextField, 'Phone Number');
+      expect(phoneField, findsOneWidget);
+      await tester.enterText(phoneField, '+905556661122');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(phoneField).controller?.text,
+        '+90 555 666 11 22',
+      );
     });
 
     testWidgets('stacks items in Likes, Important Dates, and Important Events and saves them', (

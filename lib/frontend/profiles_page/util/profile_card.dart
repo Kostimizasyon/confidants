@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/user_profile.dart';
+import '../../../services/contact_index.dart';
 import '../../theme/app_colors.dart';
 import '../../util/avatar_icon_helper.dart';
 import '../../util/l10n_extensions.dart';
@@ -145,7 +146,9 @@ class ProfileCard extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 profile.phoneNumber.isNotEmpty
-                                    ? profile.phoneNumber
+                                    ? ContactIndex.formatPhoneDisplay(
+                                        profile.phoneNumber,
+                                      )
                                     : l10n.noPhoneNumber,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: secondaryColor,

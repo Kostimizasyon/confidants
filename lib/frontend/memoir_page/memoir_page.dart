@@ -311,10 +311,19 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
       return;
     }
 
+    if (!mounted) return;
+    final options = await _MemoirShareOptionsSheet.show(
+      context,
+      entry: entry,
+    );
+    if (options == null || !mounted) return;
+
     try {
-      await _service.shareEntryFile(
-        file,
+      await _service.shareEntry(
+        entry,
         subject: l10n.memoirShareSubject(entry.dateKey),
+        includeScore: !options.hideScore,
+        includeInteractions: !options.hideInteractions,
       );
     } catch (_) {
       if (!mounted) return;
@@ -778,6 +787,264 @@ class _MemoirTopDateBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MemoirShareOptions {
+  final bool hideScore;
+  final bool hideInteractions;
+
+  const _MemoirShareOptions({
+    required this.hideScore,
+    required this.hideInteractions,
+  });
+}
+
+class _MemoirShareOptionsSheet extends StatefulWidget {
+  final MemoirEntry entry;
+
+  const _MemoirShareOptionsSheet({required this.entry});
+
+  static Future<_MemoirShareOptions?> show(
+    BuildContext context, {
+    required MemoirEntry entry,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return showModalBottomSheet<_MemoirShareOptions>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _MemoirShareOptionsSheet(entry: entry),
+    );
+  }
+
+  @override
+  State<_MemoirShareOptionsSheet> createState() =>
+      _MemoirShareOptionsSheetState();
+}
+
+class _MemoirShareOptionsSheetState extends State<_MemoirShareOptionsSheet> {
+  bool _hideScore = false;
+  bool _hideInteractions = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.borderDark : AppColors.borderLight;
+    final secondaryColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final accentColor =
+        isDark ? AppColors.accentHighlight : AppColors.primaryDarkBlue;
+    final cardBg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+
+    final hasScore = widget.entry.score != null;
+    final hasInteractions = widget.entry.interactions.isNotEmpty;
+
+    Widget buildToggleTile({
+      required Key switchKey,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required bool value,
+      required bool enabled,
+      required ValueChanged<bool> onChanged,
+    }) {
+      return Opacity(
+        opacity: enabled ? 1.0 : 0.52,
+        child: Material(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: enabled ? () => onChanged(!value) : null,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: enabled && value
+                      ? accentColor.withValues(alpha: 0.65)
+                      : borderColor,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(
+                        alpha: isDark ? 0.18 : 0.1,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 17, color: accentColor),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: secondaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Switch.adaptive(
+                    key: switchKey,
+                    value: enabled && value,
+                    activeTrackColor: accentColor,
+                    onChanged: enabled ? onChanged : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: borderColor,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    LucideIcons.share2,
+                    size: 18,
+                    color: accentColor,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.memoirShareSheetTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Text(
+                    '${widget.entry.dateKey}.md',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: secondaryColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.memoirShareSheetSubtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: secondaryColor,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 16),
+            buildToggleTile(
+              switchKey: const ValueKey('memoir_share_hide_score_switch'),
+              icon: LucideIcons.award,
+              title: l10n.memoirShareHideScoreTitle,
+              subtitle: hasScore
+                  ? l10n.memoirShareHideScoreSubtitle(widget.entry.score!)
+                  : l10n.memoirShareNoScoreSubtitle,
+              value: _hideScore,
+              enabled: hasScore,
+              onChanged: (v) => setState(() => _hideScore = v),
+            ),
+            const SizedBox(height: 10),
+            buildToggleTile(
+              switchKey:
+                  const ValueKey('memoir_share_hide_interactions_switch'),
+              icon: LucideIcons.users,
+              title: l10n.memoirShareHideInteractionsTitle,
+              subtitle: hasInteractions
+                  ? l10n.memoirShareHideInteractionsSubtitle(
+                      widget.entry.interactions.length,
+                    )
+                  : l10n.memoirShareNoInteractionsSubtitle,
+              value: _hideInteractions,
+              enabled: hasInteractions,
+              onChanged: (v) => setState(() => _hideInteractions = v),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              key: const ValueKey('memoir_share_confirm_button'),
+              onPressed: () {
+                Navigator.of(context).pop(
+                  _MemoirShareOptions(
+                    hideScore: hasScore && _hideScore,
+                    hideInteractions: hasInteractions && _hideInteractions,
+                  ),
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: accentColor,
+                foregroundColor: AppColors.textPrimaryDark,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(LucideIcons.share2, size: 17),
+              label: Text(l10n.memoirShareConfirmButton),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

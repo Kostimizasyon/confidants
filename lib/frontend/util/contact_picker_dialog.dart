@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data_models/contact_item.dart';
+import '../../services/contact_index.dart';
 import '../theme/app_colors.dart';
 import 'l10n_extensions.dart';
 
@@ -56,9 +57,16 @@ class _ContactPickerDialogState extends State<ContactPickerDialog> {
       if (trimmed.isEmpty) {
         _filteredContacts = widget.contacts;
       } else {
+        final queryDigits = ContactIndex.normalizePhone(trimmed);
         _filteredContacts = widget.contacts.where((c) {
+          final formatted = ContactIndex.formatPhoneDisplay(c.phoneNumber)
+              .toLowerCase();
           return c.displayName.toLowerCase().contains(trimmed) ||
-              c.phoneNumber.toLowerCase().contains(trimmed);
+              c.phoneNumber.toLowerCase().contains(trimmed) ||
+              formatted.contains(trimmed) ||
+              (queryDigits.isNotEmpty &&
+                  ContactIndex.normalizePhone(c.phoneNumber)
+                      .contains(queryDigits));
         }).toList();
       }
     });
@@ -193,7 +201,7 @@ class _ContactPickerDialogState extends State<ContactPickerDialog> {
                               ),
                             ),
                             subtitle: Text(
-                              item.phoneNumber,
+                              ContactIndex.formatPhoneDisplay(item.phoneNumber),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: secondaryTextColor,
                               ),

@@ -335,6 +335,53 @@ class MemoirService {
     return entry;
   }
 
+  /// Prepares a `.md` file for sharing, optionally omitting the day's score
+  /// and/or the `## Interactions` reflections section without mutating the
+  /// stored Memoir file on disk.
+  Future<File> prepareShareFile(
+    MemoirEntry entry, {
+    bool includeScore = true,
+    bool includeInteractions = true,
+  }) async {
+    final original = File(entry.filePath);
+    final needsSanitize =
+        (!includeScore && entry.score != null) ||
+        (!includeInteractions && entry.interactions.isNotEmpty);
+    if (!needsSanitize && await original.exists()) {
+      return original;
+    }
+
+    final baseDir = _overrideDir ?? await getTemporaryDirectory();
+    final shareDir = Directory(p.join(baseDir.path, '.share_exports'));
+    if (!await shareDir.exists()) {
+      await shareDir.create(recursive: true);
+    }
+    final exportFile = File(p.join(shareDir.path, '${entry.dateKey}.md'));
+    final contents = serializeMarkdown(
+      entry,
+      includeScore: includeScore,
+      includeInteractions: includeInteractions,
+    );
+    await exportFile.writeAsString(contents, flush: true);
+    return exportFile;
+  }
+
+  /// Exports/shares [entry] as a `.md` file via the native OS share sheet,
+  /// optionally hiding the score and/or people's reflections.
+  Future<void> shareEntry(
+    MemoirEntry entry, {
+    required String subject,
+    bool includeScore = true,
+    bool includeInteractions = true,
+  }) async {
+    final file = await prepareShareFile(
+      entry,
+      includeScore: includeScore,
+      includeInteractions: includeInteractions,
+    );
+    await shareEntryFile(file, subject: subject);
+  }
+
   /// Exports/shares the entry's `.md` file via the native OS share sheet.
   Future<void> shareEntryFile(File file, {required String subject}) async {
     if (!await file.exists()) {
@@ -663,11 +710,18 @@ class MemoirService {
 
   /// Serializes [entry] into clean Markdown with YAML frontmatter and an
   /// optional `## Interactions` section so every detail travels in one `.md` file.
-  static String serializeMarkdown(MemoirEntry entry) {
+  ///
+  /// Set [includeScore] or [includeInteractions] to `false` when exporting a
+  /// privacy-filtered copy for sharing.
+  static String serializeMarkdown(
+    MemoirEntry entry, {
+    bool includeScore = true,
+    bool includeInteractions = true,
+  }) {
     final buffer = StringBuffer()
       ..writeln('---')
       ..writeln('date: ${entry.dateKey}');
-    if (entry.score != null) {
+    if (includeScore && entry.score != null) {
       buffer.writeln('score: ${entry.score}');
     }
     buffer
@@ -681,7 +735,7 @@ class MemoirService {
         ..writeln(trimmedBody);
     }
 
-    if (entry.interactions.isNotEmpty) {
+    if (includeInteractions && entry.interactions.isNotEmpty) {
       buffer
         ..writeln()
         ..writeln(_interactionsHeader);

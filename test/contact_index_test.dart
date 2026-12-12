@@ -11,6 +11,30 @@ void main() {
     test('dial input keeps only dialable characters', () {
       expect(ContactIndex.sanitizeDialInput('+90 555*1#a'), '+90555*1#');
     });
+
+    test('formatPhoneDisplay spaces Turkish and international numbers cleanly', () {
+      expect(ContactIndex.formatPhoneDisplay('+905556661122'), '+90 555 666 11 22');
+      expect(
+        ContactIndex.formatPhoneDisplay('+90 (555) 666-11-22'),
+        '+90 555 666 11 22',
+      );
+      expect(
+        ContactIndex.formatPhoneDisplay('00905556661122'),
+        '0090 555 666 11 22',
+      );
+      expect(ContactIndex.formatPhoneDisplay('05556661122'), '0555 666 11 22');
+      expect(ContactIndex.formatPhoneDisplay('02123456789'), '0212 345 67 89');
+      expect(ContactIndex.formatPhoneDisplay('5556661122'), '555 666 11 22');
+      expect(ContactIndex.formatPhoneDisplay('905556661122'), '90 555 666 11 22');
+      expect(ContactIndex.formatPhoneDisplay('4441234'), '444 12 34');
+      expect(ContactIndex.formatPhoneDisplay('+15551234567'), '+1 555 123 4567');
+      expect(ContactIndex.formatPhoneDisplay('+447911123456'), '+44 791 112 34 56');
+      expect(ContactIndex.formatPhoneDisplay('+994501234567'), '+994 501 234 567');
+      expect(ContactIndex.formatPhoneDisplay('112'), '112');
+      expect(ContactIndex.formatPhoneDisplay('*123#'), '*123#');
+      expect(ContactIndex.formatPhoneDisplay('+9055566'), '+90 555 66');
+      expect(ContactIndex.formatPhoneDisplay(''), '');
+    });
   });
 
   group('T9 conversion', () {

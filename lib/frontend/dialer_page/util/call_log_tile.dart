@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/call_entry.dart';
+import '../../../services/contact_index.dart';
 import '../../theme/app_colors.dart';
 import '../../util/contact_avatar.dart';
 import '../../util/l10n_extensions.dart';
@@ -103,9 +104,13 @@ class CallLogTile extends StatelessWidget {
         entry.type == CallType.rejected ||
         entry.type == CallType.blocked;
 
-    final title = entry.displayTitle.isNotEmpty
+    final formattedNumber = ContactIndex.formatPhoneDisplay(entry.number);
+    final hasName = (entry.matchedConfidant != null &&
+            entry.matchedConfidant!.name.trim().isNotEmpty) ||
+        (entry.cachedName != null && entry.cachedName!.trim().isNotEmpty);
+    final title = hasName
         ? entry.displayTitle
-        : (entry.number.isNotEmpty ? entry.number : l10n.unnamedProfile);
+        : (formattedNumber.isNotEmpty ? formattedNumber : l10n.unnamedProfile);
 
     final showSubtitleNumber =
         entry.matchedConfidant != null && entry.number.isNotEmpty;
@@ -182,7 +187,7 @@ class CallLogTile extends StatelessWidget {
                             if (showSubtitleNumber) ...[
                               const SizedBox(height: 2),
                               Text(
-                                entry.number,
+                                formattedNumber,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: secondaryColor,
                                   fontSize: 11,

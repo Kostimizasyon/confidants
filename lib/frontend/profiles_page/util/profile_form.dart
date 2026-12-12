@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/custom_field.dart';
 import '../../../data_models/user_profile.dart';
+import '../../../services/contact_index.dart';
 import '../../../services/hash_service.dart';
 import '../../settings_page/util/settings_toggle_tile.dart';
 import '../../theme/app_colors.dart';
@@ -181,7 +182,8 @@ class ProfileFormState extends State<ProfileForm> {
     if (oldWidget.initialProfile != widget.initialProfile && !widget.isEditing) {
       _nameController.text = widget.initialProfile.name;
       _nicknameController.text = widget.initialProfile.nickname ?? '';
-      _phoneController.text = widget.initialProfile.phoneNumber;
+      _phoneController.text =
+          ContactIndex.formatPhoneDisplay(widget.initialProfile.phoneNumber);
       _emailController.text = widget.initialProfile.email ?? '';
       _birthdayController.text = widget.initialProfile.birthday ?? '';
       _notesController.text = widget.initialProfile.notesToRemember;
@@ -206,7 +208,9 @@ class ProfileFormState extends State<ProfileForm> {
   void _syncFromProfile(UserProfile p) {
     _nameController = TextEditingController(text: p.name);
     _nicknameController = TextEditingController(text: p.nickname ?? '');
-    _phoneController = TextEditingController(text: p.phoneNumber);
+    _phoneController = TextEditingController(
+      text: ContactIndex.formatPhoneDisplay(p.phoneNumber),
+    );
     _emailController = TextEditingController(text: p.email ?? '');
     _birthdayController = TextEditingController(text: p.birthday ?? '');
     _notesController = TextEditingController(text: p.notesToRemember);
@@ -808,7 +812,7 @@ class ProfileFormState extends State<ProfileForm> {
         : l10n.unnamedProfile;
     final displayNickname = _nicknameController.text.trim();
     final displayPhone = _phoneController.text.trim().isNotEmpty
-        ? _phoneController.text.trim()
+        ? ContactIndex.formatPhoneDisplay(_phoneController.text.trim())
         : l10n.noPhoneNumber;
 
     return Column(
@@ -856,6 +860,9 @@ class ProfileFormState extends State<ProfileForm> {
                               TextField(
                                 controller: _phoneController,
                                 keyboardType: TextInputType.phone,
+                                inputFormatters: [
+                                  _PhoneDisplayInputFormatter(),
+                                ],
                                 decoration: InputDecoration(
                                   labelText: l10n.fieldPhone,
                                   hintText: l10n.hintPhone,
@@ -1316,6 +1323,61 @@ class ProfileFormState extends State<ProfileForm> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _PhoneDisplayInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    var workingText = newValue.text;
+    var cursorOffset = newValue.selection.baseOffset;
+    if (cursorOffset < 0 || cursorOffset > workingText.length) {
+      cursorOffset = workingText.length;
+    }
+
+    // If the user backspaced a formatting space in the middle, remove the
+    // character right before it so Backspace never stalls on auto-inserted spaces.
+    if (oldValue.text.length == newValue.text.length + 1 &&
+        cursorOffset > 0 &&
+        cursorOffset < oldValue.text.length &&
+        oldValue.text[cursorOffset] == ' ') {
+      workingText = workingText.substring(0, cursorOffset - 1) +
+          workingText.substring(cursorOffset);
+      cursorOffset -= 1;
+    }
+
+    var nonSpaceBeforeCursor = 0;
+    for (var i = 0; i < cursorOffset; i++) {
+      if (workingText[i] != ' ') {
+        nonSpaceBeforeCursor++;
+      }
+    }
+
+    final formatted = ContactIndex.formatPhoneDisplay(workingText);
+    if (formatted.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    var newOffset = 0;
+    var seenNonSpace = 0;
+    while (newOffset < formatted.length &&
+        seenNonSpace < nonSpaceBeforeCursor) {
+      if (formatted[newOffset] != ' ') {
+        seenNonSpace++;
+      }
+      newOffset++;
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: newOffset),
     );
   }
 }

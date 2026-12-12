@@ -49,6 +49,16 @@ class ContactIndex {
 
   static const String _asciiPunctuation = r'''!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~''';
 
+  // ITU E.164 two-digit country calling codes (including Turkey `90`).
+  static const Set<String> _twoDigitCountryCodes = {
+    '20', '27', '30', '31', '32', '33', '34', '36', '39',
+    '40', '41', '43', '44', '45', '46', '47', '48', '49',
+    '51', '52', '53', '54', '55', '56', '57', '58',
+    '60', '61', '62', '63', '64', '65', '66',
+    '81', '82', '84', '86',
+    '90', '91', '92', '93', '94', '95', '98',
+  };
+
   /// Strips spaces and symbols so `+90 (555) 010-99 99` becomes `905550109999`.
   static String normalizePhone(String raw) =>
       raw.replaceAll(RegExp(r'[^0-9]'), '');
@@ -56,6 +66,135 @@ class ContactIndex {
   /// Strips everything except characters the dial pad can type.
   static String sanitizeDialInput(String raw) =>
       raw.replaceAll(RegExp(r'[^0-9+*#]'), '');
+
+  /// Formats a phone number with clean readable spacing for display.
+  ///
+  /// Examples:
+  /// - `+905556661122` → `+90 555 666 11 22`
+  /// - `05556661122` → `0555 666 11 22`
+  /// - `5556661122` → `555 666 11 22`
+  /// - `+15551234567` → `+1 555 123 4567`
+  /// - `*123#` → `*123#` (service/USSD codes left untouched)
+  static String formatPhoneDisplay(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+
+    // Leave USSD / service codes or alphanumeric labels untouched.
+    if (RegExp(r'[^0-9+\s\-().]').hasMatch(trimmed)) {
+      return trimmed;
+    }
+
+    final hasLeadingPlus = trimmed.startsWith('+');
+    // Multiple or misplaced '+' characters cannot be safely reformatted.
+    if (trimmed.indexOf('+', hasLeadingPlus ? 1 : 0) != -1) {
+      return trimmed;
+    }
+
+    final digits = normalizePhone(trimmed);
+    if (digits.isEmpty) return hasLeadingPlus ? '+' : trimmed;
+
+    if (hasLeadingPlus) {
+      return _formatInternational('+', digits);
+    }
+
+    // `00`-prefixed international dialing (e.g. `00905556661122`).
+    if (digits.startsWith('00')) {
+      final intlDigits = digits.substring(2);
+      if (intlDigits.isEmpty) return '00';
+      return _formatInternational('00', intlDigits);
+    }
+
+    // Short emergency / service numbers (e.g. 112, 155, 182).
+    if (digits.length <= 4) {
+      return digits;
+    }
+
+    // Domestic leading-zero format (e.g. `0555 666 11 22`, `0212 345 67 89`).
+    if (digits.startsWith('0') && digits.length <= 11) {
+      return _groupDigits(digits, const [4, 3, 2, 2]);
+    }
+
+    // 7-digit local / 444 call-center numbers (e.g. `444 12 34`).
+    if (digits.length == 7 && digits.startsWith('444')) {
+      return _groupDigits(digits, const [3, 2, 2]);
+    }
+
+    // 10-digit domestic without leading 0 (e.g. `555 666 11 22`).
+    if (digits.length <= 10) {
+      return _groupDigits(digits, const [3, 3, 2, 2]);
+    }
+
+    // 12-digit Turkish number without '+' (e.g. `905556661122`).
+    if (digits.startsWith('90') && digits.length == 12) {
+      return '90 ${_groupDigits(digits.substring(2), const [3, 3, 2, 2])}';
+    }
+
+    // Generic fallback for longer unprefixed digit sequences.
+    return _groupDigits(digits, const [3, 3, 3, 3, 3]);
+  }
+
+  static String _formatInternational(String prefix, String digits) {
+    if (digits.isEmpty) return prefix;
+
+    // NANP (+1): `+1 555 123 4567` (or `+1 555 0101` for 7-digit local)
+    if (digits.startsWith('1')) {
+      final rest = digits.substring(1);
+      if (rest.isEmpty) return '${prefix}1';
+      final pattern = rest.length == 7 ? const [3, 4] : const [3, 3, 4];
+      return '${prefix}1 ${_groupDigits(rest, pattern)}';
+    }
+
+    // Russia / Kazakhstan (+7): `+7 999 123 45 67`
+    if (digits.startsWith('7')) {
+      final rest = digits.substring(1);
+      if (rest.isEmpty) return '${prefix}7';
+      return '${prefix}7 ${_groupDigits(rest, const [3, 3, 2, 2])}';
+    }
+
+    if (digits.length <= 2) {
+      return '$prefix$digits';
+    }
+
+    final cc2 = digits.substring(0, 2);
+    if (_twoDigitCountryCodes.contains(cc2)) {
+      final rest = digits.substring(2);
+      if (rest.isEmpty) return '$prefix$cc2';
+      if (cc2 == '90' && rest.length == 11 && rest.startsWith('0')) {
+        return '$prefix$cc2 ${_groupDigits(rest, const [4, 3, 2, 2])}';
+      }
+      final pattern =
+          rest.length <= 10 ? const [3, 3, 2, 2] : const [3, 3, 2, 2, 3];
+      return '$prefix$cc2 ${_groupDigits(rest, pattern)}';
+    }
+
+    if (digits.length <= 3) {
+      return '$prefix$digits';
+    }
+
+    // 3-digit country calling codes (e.g. `+351`, `+380`, `+971`, `+994`).
+    final cc3 = digits.substring(0, 3);
+    final rest = digits.substring(3);
+    if (rest.isEmpty) return '$prefix$cc3';
+    final pattern =
+        rest.length == 9 ? const [3, 3, 3] : const [3, 3, 2, 2];
+    return '$prefix$cc3 ${_groupDigits(rest, pattern)}';
+  }
+
+  static String _groupDigits(String digits, List<int> groups) {
+    if (digits.isEmpty) return '';
+    final parts = <String>[];
+    var cursor = 0;
+    for (final size in groups) {
+      if (cursor >= digits.length) break;
+      final end = cursor + size > digits.length ? digits.length : cursor + size;
+      parts.add(digits.substring(cursor, end));
+      cursor = end;
+    }
+    if (cursor < digits.length) {
+      parts.add(digits.substring(cursor));
+    }
+    return parts.join(' ');
+  }
 
   /// Folds a single character to lowercase base Latin (`Ş` → `s`).
   static String foldChar(String char) {

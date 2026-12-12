@@ -439,5 +439,24 @@
       "minutes": { "type": "int" }
     }
   },
-  "memoirTimeLockedViewCalendarButton": "Puan Tablosunu Aç"
+  "memoirTimeLockedViewCalendarButton": "Puan Tablosunu Aç",
+  "memoirShareSheetTitle": "Memoir Paylaş",
+  "memoirShareSheetSubtitle": "Markdown dosyanızı dışa aktarmadan önce gizlemek istediklerinizi seçin.",
+  "memoirShareHideScoreTitle": "Puanı gizle",
+  "memoirShareHideScoreSubtitle": "{score} / 100 puanınızı paylaşılan dosyadan çıkar",
+  "@memoirShareHideScoreSubtitle": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "memoirShareNoScoreSubtitle": "Bu kayıtta henüz puan yok",
+  "memoirShareHideInteractionsTitle": "Kişi düşüncelerini gizle",
+  "memoirShareHideInteractionsSubtitle": "{count} kişi hakkındaki düşüncelerinizi çıkar",
+  "@memoirShareHideInteractionsSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirShareNoInteractionsSubtitle": "Bu kayıtta kişi düşüncesi yok",
+  "memoirShareConfirmButton": "Markdown Paylaş"
 }

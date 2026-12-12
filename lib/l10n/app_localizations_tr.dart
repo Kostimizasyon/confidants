@@ -1024,4 +1024,37 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get memoirTimeLockedViewCalendarButton => 'Puan Tablosunu Aç';
+
+  @override
+  String get memoirShareSheetTitle => 'Memoir Paylaş';
+
+  @override
+  String get memoirShareSheetSubtitle =>
+      'Markdown dosyanızı dışa aktarmadan önce gizlemek istediklerinizi seçin.';
+
+  @override
+  String get memoirShareHideScoreTitle => 'Puanı gizle';
+
+  @override
+  String memoirShareHideScoreSubtitle(int score) {
+    return '$score / 100 puanınızı paylaşılan dosyadan çıkar';
+  }
+
+  @override
+  String get memoirShareNoScoreSubtitle => 'Bu kayıtta henüz puan yok';
+
+  @override
+  String get memoirShareHideInteractionsTitle => 'Kişi düşüncelerini gizle';
+
+  @override
+  String memoirShareHideInteractionsSubtitle(int count) {
+    return '$count kişi hakkındaki düşüncelerinizi çıkar';
+  }
+
+  @override
+  String get memoirShareNoInteractionsSubtitle =>
+      'Bu kayıtta kişi düşüncesi yok';
+
+  @override
+  String get memoirShareConfirmButton => 'Markdown Paylaş';
 }

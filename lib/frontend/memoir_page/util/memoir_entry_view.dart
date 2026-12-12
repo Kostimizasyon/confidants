@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 import '../../../data_models/memoir_entry.dart';
 import '../../../data_models/user_profile.dart';
+import '../../../services/contact_index.dart';
 import '../../../services/memoir_service.dart';
 import '../../theme/app_colors.dart';
 import '../../util/avatar_icon_helper.dart';
@@ -1314,7 +1315,7 @@ class _MentionFuzzyFinderPopup extends StatelessWidget {
     if (noteFirstLine.isNotEmpty) {
       parts.add(noteFirstLine);
     } else if (profile.phoneNumber.trim().isNotEmpty) {
-      parts.add(profile.phoneNumber.trim());
+      parts.add(ContactIndex.formatPhoneDisplay(profile.phoneNumber.trim()));
     }
     return parts.join(' · ');
   }

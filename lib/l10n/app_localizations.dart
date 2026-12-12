@@ -1865,6 +1865,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Score Sheet'**
   String get memoirTimeLockedViewCalendarButton;
+
+  /// No description provided for @memoirShareSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Memoir'**
+  String get memoirShareSheetTitle;
+
+  /// No description provided for @memoirShareSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to hide before exporting your Markdown file.'**
+  String get memoirShareSheetSubtitle;
+
+  /// No description provided for @memoirShareHideScoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide score'**
+  String get memoirShareHideScoreTitle;
+
+  /// No description provided for @memoirShareHideScoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Omit your {score} / 100 rating from the shared file'**
+  String memoirShareHideScoreSubtitle(int score);
+
+  /// No description provided for @memoirShareNoScoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No score recorded in this entry'**
+  String get memoirShareNoScoreSubtitle;
+
+  /// No description provided for @memoirShareHideInteractionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide people\'s thoughts'**
+  String get memoirShareHideInteractionsTitle;
+
+  /// No description provided for @memoirShareHideInteractionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Omit your reflection about 1 person} other{Omit your reflections about {count} people}}'**
+  String memoirShareHideInteractionsSubtitle(int count);
+
+  /// No description provided for @memoirShareNoInteractionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No people reflections in this entry'**
+  String get memoirShareNoInteractionsSubtitle;
+
+  /// No description provided for @memoirShareConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Markdown'**
+  String get memoirShareConfirmButton;
 }
 
 class _AppLocalizationsDelegate

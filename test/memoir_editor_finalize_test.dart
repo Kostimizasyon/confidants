@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:confidants/data_models/memoir_entry.dart';
 import 'package:confidants/data_models/user_profile.dart';
@@ -31,6 +32,20 @@ Future<void> _settleWithIo(WidgetTester tester) async {
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() predicate, {
+  int maxCycles = 40,
+}) async {
+  for (var i = 0; i < maxCycles && !predicate(); i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
   }
   await tester.pumpAndSettle();
@@ -174,14 +189,14 @@ void main() {
     testWidgets(
       'formatting toolbar inserts Markdown, Preview renders it, and Share exports the .md file',
       (WidgetTester tester) async {
-        File? sharedFile;
-        String? sharedSubject;
+        final shareCompleter = Completer<({File file, String subject})>();
         MemoirService.instance.configureForTesting(
           directory: tempDir,
           clock: () => DateTime(2026, 12, 12, 21, 0),
           shareCallback: (file, subject) async {
-            sharedFile = file;
-            sharedSubject = subject;
+            if (!shareCompleter.isCompleted) {
+              shareCompleter.complete((file: file, subject: subject));
+            }
           },
         );
 
@@ -211,15 +226,143 @@ void main() {
         expect(find.byKey(const ValueKey('memoir_markdown_input')), findsNothing);
         expect(find.byKey(const ValueKey('memoir_preview_scroll')), findsOneWidget);
 
-        // Tap Share button -> flushes draft and exports .md file.
+        // Tap Share button -> opens Share Memoir sheet; confirm exports .md file.
         await tester.tap(find.byKey(const ValueKey('memoir_share_button')));
         await _settleWithIo(tester);
 
-        expect(sharedFile, isNotNull);
-        expect(sharedFile!.path.endsWith('2026-12-12.md'), isTrue);
-        expect(sharedSubject, contains('2026-12-12'));
-        final savedContents = sharedFile!.readAsStringSync();
+        expect(find.byKey(const ValueKey('memoir_share_confirm_button')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('memoir_share_confirm_button')));
+        await _pumpUntil(tester, () => shareCompleter.isCompleted);
+
+        expect(shareCompleter.isCompleted, isTrue);
+        final shared = await shareCompleter.future;
+        expect(shared.file.path.endsWith('2026-12-12.md'), isTrue);
+        expect(shared.subject, contains('2026-12-12'));
+        final savedContents = shared.file.readAsStringSync();
         expect(savedContents, contains('# **Hello** world'));
+      },
+    );
+
+    test('serializeMarkdown and prepareShareFile support hiding score and people reflections without mutating original', () async {
+      final entry = await MemoirService.instance.finalizeEntry(
+        date: DateTime(2026, 12, 11),
+        bodyMarkdown: 'Walked by the coast at sunset.',
+        score: 88,
+        interactions: const [
+          MemoirInteraction(
+            profileId: 7,
+            personName: 'Deniz',
+            note: 'Super thoughtful conversation.',
+          ),
+        ],
+      );
+
+      final noScore = MemoirService.serializeMarkdown(
+        entry,
+        includeScore: false,
+      );
+      expect(noScore, isNot(contains('score:')));
+      expect(noScore, contains('## Interactions'));
+      expect(noScore, contains('Super thoughtful conversation.'));
+
+      final noThoughts = MemoirService.serializeMarkdown(
+        entry,
+        includeInteractions: false,
+      );
+      expect(noThoughts, contains('score: 88'));
+      expect(noThoughts, isNot(contains('## Interactions')));
+      expect(noThoughts, isNot(contains('Super thoughtful conversation.')));
+
+      final sanitizedFile = await MemoirService.instance.prepareShareFile(
+        entry,
+        includeScore: false,
+        includeInteractions: false,
+      );
+      expect(sanitizedFile.path.endsWith('2026-12-11.md'), isTrue);
+      expect(sanitizedFile.path, isNot(entry.filePath));
+      final sanitizedContent = await sanitizedFile.readAsString();
+      expect(sanitizedContent, contains('Walked by the coast at sunset.'));
+      expect(sanitizedContent, isNot(contains('score:')));
+      expect(sanitizedContent, isNot(contains('## Interactions')));
+      expect(sanitizedContent, isNot(contains('Deniz')));
+
+      // Original locked file remains completely intact.
+      final originalContent = await File(entry.filePath).readAsString();
+      expect(originalContent, contains('score: 88'));
+      expect(originalContent, contains('## Interactions'));
+      expect(originalContent, contains('Super thoughtful conversation.'));
+    });
+
+    testWidgets(
+      'Share Memoir privacy sheet hides score and people reflections from exported .md',
+      (WidgetTester tester) async {
+        final shareCompleter = Completer<File>();
+        MemoirService.instance.configureForTesting(
+          directory: tempDir,
+          clock: () => DateTime(2026, 12, 12, 21, 0),
+          shareCallback: (file, subject) async {
+            if (!shareCompleter.isCompleted) {
+              shareCompleter.complete(file);
+            }
+          },
+        );
+
+        final finalized = await tester.runAsync(
+          () => MemoirService.instance.finalizeEntry(
+            date: DateTime(2026, 12, 11),
+            bodyMarkdown: 'Productive day at the studio.',
+            score: 94,
+            interactions: const [
+              MemoirInteraction(
+                profileId: 1,
+                personName: 'Alex Mercer',
+                note: 'Secretly reminded me of our old startup.',
+              ),
+            ],
+          ),
+        );
+        expect(finalized, isNotNull);
+
+        await tester.pumpWidget(_buildMemoirApp());
+        await _settleWithIo(tester);
+
+        // Navigate back to 2026-12-11 (finalized entry).
+        await tester.tap(find.byKey(const ValueKey('memoir_prev_button')));
+        await _settleWithIo(tester);
+        expect(find.text('94 / 100'), findsOneWidget);
+
+        // Open Share sheet and toggle BOTH privacy switches ON.
+        await tester.tap(find.byKey(const ValueKey('memoir_share_button')));
+        await _settleWithIo(tester);
+
+        await tester.tap(
+          find.byKey(const ValueKey('memoir_share_hide_score_switch')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('memoir_share_hide_interactions_switch')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('memoir_share_confirm_button')),
+        );
+        await _pumpUntil(tester, () => shareCompleter.isCompleted);
+
+        expect(shareCompleter.isCompleted, isTrue);
+        final sharedFile = await shareCompleter.future;
+        expect(sharedFile.path.endsWith('2026-12-11.md'), isTrue);
+        final exported = sharedFile.readAsStringSync();
+        expect(exported, contains('Productive day at the studio.'));
+        expect(exported, isNot(contains('score:')));
+        expect(exported, isNot(contains('94')));
+        expect(exported, isNot(contains('## Interactions')));
+        expect(exported, isNot(contains('Secretly reminded me')));
+
+        // Confirm locked source file is untouched.
+        final source = File(finalized!.filePath).readAsStringSync();
+        expect(source, contains('score: 94'));
+        expect(source, contains('Secretly reminded me'));
       },
     );
   });

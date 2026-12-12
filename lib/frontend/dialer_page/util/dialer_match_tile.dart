@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../data_models/user_profile.dart';
+import '../../../services/contact_index.dart';
 import '../../theme/app_colors.dart';
 import '../../util/contact_avatar.dart';
 import '../../util/l10n_extensions.dart';
@@ -41,7 +42,9 @@ class DialerMatchTile extends StatelessWidget {
         style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(
-        profile.phoneNumber.isNotEmpty ? profile.phoneNumber : l10n.noPhoneNumber,
+        profile.phoneNumber.isNotEmpty
+            ? ContactIndex.formatPhoneDisplay(profile.phoneNumber)
+            : l10n.noPhoneNumber,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(color: secondaryColor),

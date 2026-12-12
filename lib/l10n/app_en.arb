@@ -441,5 +441,24 @@
       "minutes": { "type": "int" }
     }
   },
-  "memoirTimeLockedViewCalendarButton": "Open Score Sheet"
+  "memoirTimeLockedViewCalendarButton": "Open Score Sheet",
+  "memoirShareSheetTitle": "Share Memoir",
+  "memoirShareSheetSubtitle": "Choose what to hide before exporting your Markdown file.",
+  "memoirShareHideScoreTitle": "Hide score",
+  "memoirShareHideScoreSubtitle": "Omit your {score} / 100 rating from the shared file",
+  "@memoirShareHideScoreSubtitle": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "memoirShareNoScoreSubtitle": "No score recorded in this entry",
+  "memoirShareHideInteractionsTitle": "Hide people's thoughts",
+  "memoirShareHideInteractionsSubtitle": "{count, plural, =1{Omit your reflection about 1 person} other{Omit your reflections about {count} people}}",
+  "@memoirShareHideInteractionsSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "memoirShareNoInteractionsSubtitle": "No people reflections in this entry",
+  "memoirShareConfirmButton": "Share Markdown"
 }
