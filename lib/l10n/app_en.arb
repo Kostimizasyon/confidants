@@ -391,5 +391,20 @@
     }
   },
   "memoirLockConfirmButton": "Finalize & Lock",
-  "memoirFinalizedToast": "Memoir finalized and locked!"
+  "memoirFinalizedToast": "Memoir finalized and locked!",
+  "memoirReminderTitle": "Memoir Daily Reminder",
+  "memoirReminderSubtitle": "Notify me daily if today's Memoir isn't filled",
+  "memoirReminderTimeLabel": "Reminder Time",
+  "memoirReminderEnabledToast": "Memoir reminder set for {time}.",
+  "@memoirReminderEnabledToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirReminderDisabledToast": "Memoir daily reminder turned off.",
+  "memoirReminderPermissionDeniedToast": "Notification permission denied. Enable notifications in system settings.",
+  "memoirReminderNotifChannelName": "Memoir Reminders",
+  "memoirReminderNotifChannelDesc": "Daily reminders to fill out your Memoir entry",
+  "memoirReminderNotifTitle": "Time for your Memoir",
+  "memoirReminderNotifBody": "You haven't logged today's Memoir yet. Take a moment to reflect and score your day."
 }

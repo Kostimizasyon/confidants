@@ -74,6 +74,7 @@ void main() {
         );
 
         await tester.ensureVisible(installBtn);
+        await tester.pumpAndSettle();
         await tester.tap(installBtn);
         await tester.pumpAndSettle();
 
@@ -127,6 +128,7 @@ void main() {
           const ValueKey('model_dropdown_${AiModelConfig.idQwen25HalfB}'),
         );
         await tester.ensureVisible(dropdown);
+        await tester.pumpAndSettle();
         await tester.tap(dropdown);
         await tester.pumpAndSettle();
 
@@ -258,6 +260,7 @@ void main() {
 
         final installBtn = find.byKey(const ValueKey('install_model_button'));
         await tester.ensureVisible(installBtn);
+        await tester.pumpAndSettle();
         await tester.tap(installBtn);
         await tester.pumpAndSettle();
 
@@ -333,6 +336,7 @@ void main() {
 
         final installBtn = find.byKey(const ValueKey('install_model_button'));
         await tester.ensureVisible(installBtn);
+        await tester.pumpAndSettle();
         await tester.tap(installBtn);
         await tester.pump();
 

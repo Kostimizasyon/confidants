@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data_models/memoir_entry.dart';
 import '../data_models/user_profile.dart';
 import 'database_helper.dart';
+import 'memoir_notification_service.dart';
 import 'preferences_service.dart';
 
 typedef MemoirShareCallback = Future<void> Function(File file, String subject);
@@ -272,6 +273,13 @@ class MemoirService {
     await _writeFile(file, serializeMarkdown(entry), atomic: true);
     await _dbHelper.upsertMemoirEntry(entry);
     await _prefs.recordFinalizedMemoirDate(dateKey);
+    if (dateKey == todayKey) {
+      try {
+        await MemoirNotificationService.instance.syncSchedule();
+      } catch (_) {
+        // Notification sync errors must never block finalizing a Memoir.
+      }
+    }
     _bumpRevision();
     return entry;
   }

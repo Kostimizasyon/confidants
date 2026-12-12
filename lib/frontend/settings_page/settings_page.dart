@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'package:confidants/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/auth_service.dart';
+import '../../services/memoir_notification_service.dart';
 import '../../services/ollama_service.dart';
 import '../../services/preferences_service.dart';
 import '../theme/app_colors.dart';
 import '../util/custom_app_bar.dart';
 import '../util/l10n_extensions.dart';
 import '../util/proteinbar.dart';
+import 'util/memoir_reminder_tile.dart';
 import 'util/model_selector_card.dart';
 import 'util/settings_language_tile.dart';
 import 'util/settings_toggle_tile.dart';
@@ -23,6 +26,8 @@ class _SettingsPageState extends State<SettingsPage> {
   final PreferencesService _prefs = PreferencesService.instance;
   final AuthService _authService = AuthService.instance;
   final OllamaService _ollama = OllamaService.instance;
+  final MemoirNotificationService _memoirNotifications =
+      MemoirNotificationService.instance;
 
   @override
   void initState() {
@@ -32,6 +37,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _handleLanguageChanged(String code) async {
     await _prefs.setLocaleCode(code);
+    unawaited(_memoirNotifications.syncSchedule());
     if (!mounted) return;
 
     final targetL10n = _resolveTargetL10n(code);
@@ -79,6 +85,66 @@ class _SettingsPageState extends State<SettingsPage> {
     }
 
     await _prefs.setRequireFingerprintLock(requestedValue);
+  }
+
+  Future<void> _handleMemoirReminderToggle(bool requestedValue) async {
+    final l10n = context.l10n;
+    if (requestedValue) {
+      final granted = await _memoirNotifications.requestPermissions();
+      if (!granted) {
+        if (!mounted) return;
+        ProteinBar.fail(context, l10n.memoirReminderPermissionDeniedToast);
+        return;
+      }
+    }
+
+    await _prefs.setMemoirReminder(enabled: requestedValue);
+    await _memoirNotifications.syncSchedule();
+    if (!mounted) return;
+
+    if (requestedValue) {
+      final formattedTime = TimeOfDay(
+        hour: _prefs.memoirReminderHour,
+        minute: _prefs.memoirReminderMinute,
+      ).format(context);
+      ProteinBar.success(
+        context,
+        l10n.memoirReminderEnabledToast(formattedTime),
+        icon: LucideIcons.bellRing,
+      );
+    } else {
+      ProteinBar.success(
+        context,
+        l10n.memoirReminderDisabledToast,
+        icon: LucideIcons.bellOff,
+      );
+    }
+  }
+
+  Future<void> _handlePickMemoirReminderTime() async {
+    final l10n = context.l10n;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _prefs.memoirReminderHour,
+        minute: _prefs.memoirReminderMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    await _prefs.setMemoirReminder(
+      enabled: true,
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    await _memoirNotifications.syncSchedule();
+    if (!mounted) return;
+
+    ProteinBar.success(
+      context,
+      l10n.memoirReminderEnabledToast(picked.format(context)),
+      icon: LucideIcons.clock,
+    );
   }
 
   Future<bool> _confirmWifiBeforeDownload() async {
@@ -339,6 +405,28 @@ class _SettingsPageState extends State<SettingsPage> {
               return SettingsToggleTile.biometrics(
                 isEnabled: isLockEnabled,
                 onChanged: _handleFingerprintToggle,
+              );
+            },
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _prefs.memoirReminderEnabledNotifier,
+            builder: (context, isReminderEnabled, _) {
+              return ValueListenableBuilder<int>(
+                valueListenable: _prefs.memoirReminderHourNotifier,
+                builder: (context, hour, _) {
+                  return ValueListenableBuilder<int>(
+                    valueListenable: _prefs.memoirReminderMinuteNotifier,
+                    builder: (context, minute, _) {
+                      return MemoirReminderTile(
+                        isEnabled: isReminderEnabled,
+                        hour: hour,
+                        minute: minute,
+                        onToggleChanged: _handleMemoirReminderToggle,
+                        onPickTime: _handlePickMemoirReminderTime,
+                      );
+                    },
+                  );
+                },
               );
             },
           ),

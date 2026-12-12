@@ -5,13 +5,15 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'frontend/theme/app_theme.dart';
 import 'frontend/util/auth_guard_screen.dart';
 import 'services/export_service.dart';
+import 'services/memoir_notification_service.dart';
 import 'services/preferences_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PreferencesService.instance.init();
-  // Reconcile exported AI context chunks with the database in the background.
+  // Reconcile exported AI context chunks and daily Memoir reminders in the background.
   unawaited(ExportService.instance.syncAll());
+  unawaited(MemoirNotificationService.instance.init());
   runApp(const ConfidantsApp());
 }
 

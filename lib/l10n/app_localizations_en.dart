@@ -931,4 +931,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoirFinalizedToast => 'Memoir finalized and locked!';
+
+  @override
+  String get memoirReminderTitle => 'Memoir Daily Reminder';
+
+  @override
+  String get memoirReminderSubtitle =>
+      'Notify me daily if today\'s Memoir isn\'t filled';
+
+  @override
+  String get memoirReminderTimeLabel => 'Reminder Time';
+
+  @override
+  String memoirReminderEnabledToast(String time) {
+    return 'Memoir reminder set for $time.';
+  }
+
+  @override
+  String get memoirReminderDisabledToast => 'Memoir daily reminder turned off.';
+
+  @override
+  String get memoirReminderPermissionDeniedToast =>
+      'Notification permission denied. Enable notifications in system settings.';
+
+  @override
+  String get memoirReminderNotifChannelName => 'Memoir Reminders';
+
+  @override
+  String get memoirReminderNotifChannelDesc =>
+      'Daily reminders to fill out your Memoir entry';
+
+  @override
+  String get memoirReminderNotifTitle => 'Time for your Memoir';
+
+  @override
+  String get memoirReminderNotifBody =>
+      'You haven\'t logged today\'s Memoir yet. Take a moment to reflect and score your day.';
 }

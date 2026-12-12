@@ -1721,6 +1721,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memoir finalized and locked!'**
   String get memoirFinalizedToast;
+
+  /// No description provided for @memoirReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir Daily Reminder'**
+  String get memoirReminderTitle;
+
+  /// No description provided for @memoirReminderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me daily if today\'s Memoir isn\'t filled'**
+  String get memoirReminderSubtitle;
+
+  /// No description provided for @memoirReminderTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder Time'**
+  String get memoirReminderTimeLabel;
+
+  /// No description provided for @memoirReminderEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir reminder set for {time}.'**
+  String memoirReminderEnabledToast(String time);
+
+  /// No description provided for @memoirReminderDisabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir daily reminder turned off.'**
+  String get memoirReminderDisabledToast;
+
+  /// No description provided for @memoirReminderPermissionDeniedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission denied. Enable notifications in system settings.'**
+  String get memoirReminderPermissionDeniedToast;
+
+  /// No description provided for @memoirReminderNotifChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir Reminders'**
+  String get memoirReminderNotifChannelName;
+
+  /// No description provided for @memoirReminderNotifChannelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminders to fill out your Memoir entry'**
+  String get memoirReminderNotifChannelDesc;
+
+  /// No description provided for @memoirReminderNotifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Time for your Memoir'**
+  String get memoirReminderNotifTitle;
+
+  /// No description provided for @memoirReminderNotifBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t logged today\'s Memoir yet. Take a moment to reflect and score your day.'**
+  String get memoirReminderNotifBody;
 }
 
 class _AppLocalizationsDelegate

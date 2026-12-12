@@ -935,4 +935,41 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get memoirFinalizedToast => 'Memoir tamamlandı ve kilitlendi!';
+
+  @override
+  String get memoirReminderTitle => 'Memoir Günlük Hatırlatıcı';
+
+  @override
+  String get memoirReminderSubtitle =>
+      'Bugünün Memoir kaydı boşsa beni günlük bilgilendir';
+
+  @override
+  String get memoirReminderTimeLabel => 'Hatırlatma Saati';
+
+  @override
+  String memoirReminderEnabledToast(String time) {
+    return 'Memoir hatırlatıcısı $time için ayarlandı.';
+  }
+
+  @override
+  String get memoirReminderDisabledToast =>
+      'Memoir günlük hatırlatıcısı kapatıldı.';
+
+  @override
+  String get memoirReminderPermissionDeniedToast =>
+      'Bildirim izni reddedildi. Sistem ayarlarından bildirimleri etkinleştirin.';
+
+  @override
+  String get memoirReminderNotifChannelName => 'Memoir Hatırlatıcıları';
+
+  @override
+  String get memoirReminderNotifChannelDesc =>
+      'Günlük Memoir kaydınızı doldurmanız için hatırlatıcılar';
+
+  @override
+  String get memoirReminderNotifTitle => 'Memoir zamanı';
+
+  @override
+  String get memoirReminderNotifBody =>
+      'Bugünün Memoir kaydını henüz doldurmadınız. Gününüzü değerlendirmek ve puanlamak için bir dakikanızı ayırın.';
 }

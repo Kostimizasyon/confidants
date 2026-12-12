@@ -389,5 +389,20 @@
     }
   },
   "memoirLockConfirmButton": "Tamamla ve Kilitle",
-  "memoirFinalizedToast": "Memoir tamamlandı ve kilitlendi!"
+  "memoirFinalizedToast": "Memoir tamamlandı ve kilitlendi!",
+  "memoirReminderTitle": "Memoir Günlük Hatırlatıcı",
+  "memoirReminderSubtitle": "Bugünün Memoir kaydı boşsa beni günlük bilgilendir",
+  "memoirReminderTimeLabel": "Hatırlatma Saati",
+  "memoirReminderEnabledToast": "Memoir hatırlatıcısı {time} için ayarlandı.",
+  "@memoirReminderEnabledToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "memoirReminderDisabledToast": "Memoir günlük hatırlatıcısı kapatıldı.",
+  "memoirReminderPermissionDeniedToast": "Bildirim izni reddedildi. Sistem ayarlarından bildirimleri etkinleştirin.",
+  "memoirReminderNotifChannelName": "Memoir Hatırlatıcıları",
+  "memoirReminderNotifChannelDesc": "Günlük Memoir kaydınızı doldurmanız için hatırlatıcılar",
+  "memoirReminderNotifTitle": "Memoir zamanı",
+  "memoirReminderNotifBody": "Bugünün Memoir kaydını henüz doldurmadınız. Gününüzü değerlendirmek ve puanlamak için bir dakikanızı ayırın."
 }
