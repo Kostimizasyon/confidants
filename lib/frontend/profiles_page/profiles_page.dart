@@ -18,13 +18,20 @@ import 'util/contact_section.dart';
 import 'util/favorites_grid.dart';
 
 class ProfilesPage extends StatefulWidget {
-  const ProfilesPage({super.key});
+  final bool manageSystemBack;
+  final VoidCallback? onBackStateChanged;
+
+  const ProfilesPage({
+    super.key,
+    this.manageSystemBack = true,
+    this.onBackStateChanged,
+  });
 
   @override
-  State<ProfilesPage> createState() => _ProfilesPageState();
+  State<ProfilesPage> createState() => ProfilesPageState();
 }
 
-class _ProfilesPageState extends State<ProfilesPage> {
+class ProfilesPageState extends State<ProfilesPage> {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   final ContactService _contactService = ContactService.instance;
   final TextEditingController _searchController = TextEditingController();
@@ -50,8 +57,17 @@ class _ProfilesPageState extends State<ProfilesPage> {
     super.dispose();
   }
 
+  bool get canHandleBack => _isSearching;
+
+  bool handleBack() {
+    if (!_isSearching) return false;
+    _stopSearch();
+    return true;
+  }
+
   void _startSearch() {
     setState(() => _isSearching = true);
+    widget.onBackStateChanged?.call();
     _searchFocusNode.requestFocus();
   }
 
@@ -59,6 +75,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     _searchController.clear();
     _searchFocusNode.unfocus();
     setState(() => _isSearching = false);
+    widget.onBackStateChanged?.call();
     _loadProfiles('');
   }
 
@@ -247,7 +264,7 @@ class _ProfilesPageState extends State<ProfilesPage> {
     // A search with zero hits still means the user has profiles.
     final hasProfiles = _profiles.isNotEmpty || hasSearchQuery;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: _isSearching
           ? CustomAppBar.profiles(
               leading: IconButton(
@@ -323,6 +340,16 @@ class _ProfilesPageState extends State<ProfilesPage> {
               label: Text(l10n.addProfileButton),
             )
           : null,
+    );
+
+    if (!widget.manageSystemBack) return scaffold;
+    return PopScope(
+      canPop: !canHandleBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        handleBack();
+      },
+      child: scaffold,
     );
   }
 }

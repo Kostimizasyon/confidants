@@ -24,14 +24,37 @@ enum MemoirViewMode {
   yearMonthsGrid,
 }
 
-class MemoirPage extends StatefulWidget {
-  const MemoirPage({super.key});
+/// Snapshot pushed to [MemoirPageState]'s local back stack whenever the user
+/// drills between day entry, monthly score sheet, and year grid.
+class _MemoirNavSnapshot {
+  final MemoirViewMode mode;
+  final DateTime selectedDate;
+  final int focusedYear;
+  final int focusedMonth;
 
-  @override
-  State<MemoirPage> createState() => _MemoirPageState();
+  const _MemoirNavSnapshot({
+    required this.mode,
+    required this.selectedDate,
+    required this.focusedYear,
+    required this.focusedMonth,
+  });
 }
 
-class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
+class MemoirPage extends StatefulWidget {
+  final bool manageSystemBack;
+  final VoidCallback? onBackStateChanged;
+
+  const MemoirPage({
+    super.key,
+    this.manageSystemBack = true,
+    this.onBackStateChanged,
+  });
+
+  @override
+  State<MemoirPage> createState() => MemoirPageState();
+}
+
+class MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   final MemoirService _service = MemoirService.instance;
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   final PreferencesService _prefs = PreferencesService.instance;
@@ -45,6 +68,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
   late int _focusedYear;
   late int _focusedMonth;
   late MemoirViewMode _viewMode;
+  final List<_MemoirNavSnapshot> _viewHistory = <_MemoirNavSnapshot>[];
 
   bool _userChangedMode = false;
   bool _isLoadingEntry = true;
@@ -442,26 +466,128 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     }
   }
 
+  _MemoirNavSnapshot _currentSnapshot() => _MemoirNavSnapshot(
+        mode: _viewMode,
+        selectedDate: _selectedDate,
+        focusedYear: _focusedYear,
+        focusedMonth: _focusedMonth,
+      );
+
+  void _pushCurrentToHistory() {
+    final snap = _currentSnapshot();
+    if (_viewHistory.isNotEmpty &&
+        _viewHistory.last.mode == snap.mode &&
+        _viewHistory.last.selectedDate == snap.selectedDate &&
+        _viewHistory.last.focusedYear == snap.focusedYear &&
+        _viewHistory.last.focusedMonth == snap.focusedMonth) {
+      return;
+    }
+    _viewHistory.add(snap);
+    if (_viewHistory.length > 20) {
+      _viewHistory.removeAt(0);
+    }
+  }
+
+  void _notifyBackStateChanged() {
+    widget.onBackStateChanged?.call();
+  }
+
+  bool get canHandleBack {
+    if (_viewMode == MemoirViewMode.dayEntry &&
+        (_entryViewKey.currentState?.canHandleBack ?? false)) {
+      return true;
+    }
+    return _viewHistory.isNotEmpty ||
+        _viewMode == MemoirViewMode.yearMonthsGrid;
+  }
+
+  /// Handles system Back presses inside Memoir (closes mention popup / preview,
+  /// or pops Memoir's internal Day <-> Month <-> Year drill-down stack).
+  bool handleBack() {
+    if (_viewMode == MemoirViewMode.dayEntry &&
+        (_entryViewKey.currentState?.handleBack() ?? false)) {
+      _notifyBackStateChanged();
+      return true;
+    }
+
+    if (_viewHistory.isNotEmpty) {
+      final wasDay = _viewMode == MemoirViewMode.dayEntry;
+      if (wasDay) {
+        unawaited(_flushActiveDraftIfNeeded());
+      }
+      final prev = _viewHistory.removeLast();
+      _userChangedMode = true;
+      setState(() {
+        _viewMode = prev.mode;
+        _selectedDate = prev.selectedDate;
+        _focusedYear = prev.focusedYear;
+        _focusedMonth = prev.focusedMonth;
+      });
+      _syncTimeLockTicker();
+      if (prev.mode == MemoirViewMode.dayEntry) {
+        unawaited(_loadSelectedEntry());
+      } else if (prev.mode == MemoirViewMode.monthScoreSheet) {
+        unawaited(_loadMonthSummaries());
+      }
+      _notifyBackStateChanged();
+      return true;
+    }
+
+    if (_viewMode == MemoirViewMode.yearMonthsGrid) {
+      _userChangedMode = true;
+      var clampedMonth = _focusedMonth;
+      if (_focusedYear == MemoirEntry.minDate.year &&
+          clampedMonth < MemoirEntry.minDate.month) {
+        clampedMonth = MemoirEntry.minDate.month;
+      }
+      if (_focusedYear == _today.year && clampedMonth > _today.month) {
+        clampedMonth = _today.month;
+      }
+      setState(() {
+        _focusedMonth = clampedMonth;
+        _viewMode = MemoirViewMode.monthScoreSheet;
+      });
+      unawaited(_loadMonthSummaries());
+      _notifyBackStateChanged();
+      return true;
+    }
+
+    return false;
+  }
+
   Future<void> _handlePillTap() async {
     _userChangedMode = true;
     switch (_viewMode) {
       case MemoirViewMode.dayEntry:
         await _flushActiveDraftIfNeeded();
         if (!mounted) return;
+        if (_viewHistory.isNotEmpty &&
+            _viewHistory.last.mode == MemoirViewMode.monthScoreSheet) {
+          _viewHistory.removeLast();
+        } else {
+          _pushCurrentToHistory();
+        }
         setState(() {
           _focusedYear = _selectedDate.year;
           _focusedMonth = _selectedDate.month;
           _viewMode = MemoirViewMode.monthScoreSheet;
         });
         _syncTimeLockTicker();
+        _notifyBackStateChanged();
         await _loadMonthSummaries();
         break;
       case MemoirViewMode.monthScoreSheet:
+        _pushCurrentToHistory();
         setState(() {
           _viewMode = MemoirViewMode.yearMonthsGrid;
         });
+        _notifyBackStateChanged();
         break;
       case MemoirViewMode.yearMonthsGrid:
+        if (_viewHistory.isNotEmpty &&
+            _viewHistory.last.mode == MemoirViewMode.monthScoreSheet) {
+          _viewHistory.removeLast();
+        }
         var clampedMonth = _focusedMonth;
         if (_focusedYear == MemoirEntry.minDate.year &&
             clampedMonth < MemoirEntry.minDate.month) {
@@ -474,6 +600,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
           _focusedMonth = clampedMonth;
           _viewMode = MemoirViewMode.monthScoreSheet;
         });
+        _notifyBackStateChanged();
         await _loadMonthSummaries();
         break;
     }
@@ -483,6 +610,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     final normalized = MemoirEntry.normalizeDate(date);
     if (!MemoirEntry.isDateSelectable(normalized, today: _today)) return;
     _userChangedMode = true;
+    _pushCurrentToHistory();
     setState(() {
       _selectedDate = normalized;
       _focusedYear = normalized.year;
@@ -490,15 +618,21 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
       _viewMode = MemoirViewMode.dayEntry;
     });
     _syncTimeLockTicker();
+    _notifyBackStateChanged();
     _loadSelectedEntry();
   }
 
   void _handleMonthSelected(int month) {
     _userChangedMode = true;
+    if (_viewHistory.isNotEmpty &&
+        _viewHistory.last.mode == MemoirViewMode.monthScoreSheet) {
+      _viewHistory.removeLast();
+    }
     setState(() {
       _focusedMonth = month;
       _viewMode = MemoirViewMode.monthScoreSheet;
     });
+    _notifyBackStateChanged();
     _loadMonthSummaries();
   }
 
@@ -552,7 +686,7 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
     final secondaryColor =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -621,6 +755,16 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
         ),
       ),
     );
+
+    if (!widget.manageSystemBack) return scaffold;
+    return PopScope(
+      canPop: !canHandleBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        handleBack();
+      },
+      child: scaffold,
+    );
   }
 
   Widget _buildActiveBody(BuildContext context) {
@@ -664,18 +808,21 @@ class _MemoirPageState extends State<MemoirPage> with WidgetsBindingObserver {
             timeUntilUnlock: _service.timeUntilUnlock(_selectedDate),
             onOpenScoreSheet: () {
               _userChangedMode = true;
+              _pushCurrentToHistory();
               setState(() {
                 _focusedYear = _selectedDate.year;
                 _focusedMonth = _selectedDate.month;
                 _viewMode = MemoirViewMode.monthScoreSheet;
               });
               _syncTimeLockTicker();
+              _notifyBackStateChanged();
               _loadMonthSummaries();
             },
             contacts: _contacts,
             onSaveDraft: _handleSaveDraft,
             onFinalizeRequested: _handleFinalizeRequested,
             onContactTapped: _handleContactTapped,
+            onBackStateChanged: _notifyBackStateChanged,
           ),
         );
     }

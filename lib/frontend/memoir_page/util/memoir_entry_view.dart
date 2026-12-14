@@ -237,6 +237,7 @@ class MemoirEntryView extends StatefulWidget {
     List<MemoirInteraction> explicitMentions,
   ) onFinalizeRequested;
   final ValueChanged<int>? onContactTapped;
+  final VoidCallback? onBackStateChanged;
 
   const MemoirEntryView({
     super.key,
@@ -253,6 +254,7 @@ class MemoirEntryView extends StatefulWidget {
     required this.onSaveDraft,
     required this.onFinalizeRequested,
     this.onContactTapped,
+    this.onBackStateChanged,
   });
 
   @override
@@ -278,6 +280,22 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
   bool _mentionPopupDismissed = false;
 
   bool get _isLocked => widget.entry?.isFinalized == true;
+
+  bool get canHandleBack => _showMentionPopup || (!_isLocked && _isPreviewMode);
+
+  bool handleBack() {
+    if (_showMentionPopup) {
+      setState(() => _mentionPopupDismissed = true);
+      widget.onBackStateChanged?.call();
+      return true;
+    }
+    if (!_isLocked && _isPreviewMode) {
+      setState(() => _isPreviewMode = false);
+      widget.onBackStateChanged?.call();
+      return true;
+    }
+    return false;
+  }
 
   String get currentMarkdown => _controller.text;
 
@@ -382,6 +400,7 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
   }
 
   void _detectMentionToken() {
+    final wasShowing = _showMentionPopup;
     final selection = _controller.selection;
     if (!selection.isValid || !selection.isCollapsed) {
       if (_mentionQuery != null) {
@@ -389,6 +408,9 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
           _mentionStartOffset = null;
           _mentionQuery = null;
         });
+        if (wasShowing != _showMentionPopup) {
+          widget.onBackStateChanged?.call();
+        }
       }
       return;
     }
@@ -401,6 +423,9 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
           _mentionStartOffset = null;
           _mentionQuery = null;
         });
+        if (wasShowing != _showMentionPopup) {
+          widget.onBackStateChanged?.call();
+        }
       }
       return;
     }
@@ -422,6 +447,9 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
           _mentionQuery = query;
           _mentionPopupDismissed = false;
         });
+        if (wasShowing != _showMentionPopup) {
+          widget.onBackStateChanged?.call();
+        }
       }
     } else if (_mentionQuery != null) {
       setState(() {
@@ -429,6 +457,9 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
         _mentionQuery = null;
         _mentionPopupDismissed = false;
       });
+      if (wasShowing != _showMentionPopup) {
+        widget.onBackStateChanged?.call();
+      }
     }
   }
 
@@ -804,7 +835,10 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
                   isPreview: _isPreviewMode,
                   writeLabel: l10n.memoirWriteMode,
                   previewLabel: l10n.memoirPreviewMode,
-                  onChanged: (preview) => setState(() => _isPreviewMode = preview),
+                  onChanged: (preview) {
+                    setState(() => _isPreviewMode = preview);
+                    widget.onBackStateChanged?.call();
+                  },
                 ),
                 const SizedBox(width: 8),
                 if (_isSavingDraft)
@@ -1047,7 +1081,10 @@ class MemoirEntryViewState extends State<MemoirEntryView> {
             query: _mentionQuery ?? '',
             matches: fuzzyMatches,
             onSelect: _selectMentionContact,
-            onDismiss: () => setState(() => _mentionPopupDismissed = true),
+            onDismiss: () {
+              setState(() => _mentionPopupDismissed = true);
+              widget.onBackStateChanged?.call();
+            },
           ),
 
         // Markdown formatting toolbar (unlocked Write mode only)

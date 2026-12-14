@@ -18,13 +18,20 @@ import 'util/dial_pad.dart';
 import 'util/dialer_match_tile.dart';
 
 class DialerPage extends StatefulWidget {
-  const DialerPage({super.key});
+  final bool manageSystemBack;
+  final VoidCallback? onBackStateChanged;
+
+  const DialerPage({
+    super.key,
+    this.manageSystemBack = true,
+    this.onBackStateChanged,
+  });
 
   @override
-  State<DialerPage> createState() => _DialerPageState();
+  State<DialerPage> createState() => DialerPageState();
 }
 
-class _DialerPageState extends State<DialerPage> {
+class DialerPageState extends State<DialerPage> {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
   final CallLogService _callLogService = CallLogService.instance;
 
@@ -115,11 +122,29 @@ class _DialerPageState extends State<DialerPage> {
     setState(() => _matches = results);
   }
 
+  bool get canHandleBack => _showKeypad;
+
+  bool handleBack() {
+    if (!_showKeypad) return false;
+    _setShowKeypad(false);
+    return true;
+  }
+
+  void _setShowKeypad(bool show) {
+    if (_showKeypad == show) return;
+    setState(() => _showKeypad = show);
+    widget.onBackStateChanged?.call();
+  }
+
   void _setInput(String value) {
+    final wasShowingKeypad = _showKeypad;
     setState(() {
       _input = ContactIndex.sanitizeDialInput(value);
       _showKeypad = true;
     });
+    if (!wasShowingKeypad) {
+      widget.onBackStateChanged?.call();
+    }
     _search(_input);
   }
 
@@ -244,19 +269,19 @@ class _DialerPageState extends State<DialerPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: CustomAppBar.dialer(
         leading: _showKeypad
             ? IconButton(
                 icon: const Icon(LucideIcons.chevronDown, size: 22),
                 tooltip: l10n.dialerHideKeypad,
-                onPressed: () => setState(() => _showKeypad = false),
+                onPressed: () => _setShowKeypad(false),
               )
             : null,
         actions: [
           if (!_showKeypad)
             IconButton(
-              onPressed: () => setState(() => _showKeypad = true),
+              onPressed: () => _setShowKeypad(true),
               icon: const Icon(LucideIcons.search, size: 22),
               tooltip: l10n.searchProfilesHint,
             ),
@@ -278,7 +303,7 @@ class _DialerPageState extends State<DialerPage> {
       floatingActionButton: _showKeypad
           ? null
           : FloatingActionButton(
-              onPressed: () => setState(() => _showKeypad = true),
+              onPressed: () => _setShowKeypad(true),
               backgroundColor: AppColors.success,
               foregroundColor: AppColors.surfaceLight,
               tooltip: l10n.dialerOpenKeypad,
@@ -286,6 +311,16 @@ class _DialerPageState extends State<DialerPage> {
               shape: const CircleBorder(),
               child: const Icon(LucideIcons.grid3x3, size: 26),
             ),
+    );
+
+    if (!widget.manageSystemBack) return scaffold;
+    return PopScope(
+      canPop: !canHandleBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        handleBack();
+      },
+      child: scaffold,
     );
   }
 

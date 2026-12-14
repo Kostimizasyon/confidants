@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/memoir_notification_service.dart';
 import '../chat_page/chat_page.dart';
@@ -31,19 +32,37 @@ class NavigationShell extends StatefulWidget {
 }
 
 class _NavigationShellState extends State<NavigationShell> {
-  late int _currentIndex;
+  final GlobalKey<DialerPageState> _dialerKey = GlobalKey<DialerPageState>();
+  final GlobalKey<ProfilesPageState> _profilesKey =
+      GlobalKey<ProfilesPageState>();
+  final GlobalKey<MemoirPageState> _memoirKey = GlobalKey<MemoirPageState>();
 
-  static const List<Widget> _tabs = [
-    DialerPage(),
-    ProfilesPage(),
-    MemoirPage(),
-    ChatPage(),
-  ];
+  late int _currentIndex;
+  late final List<Widget> _tabs;
+  final List<int> _tabHistory = <int>[];
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _tabs = [
+      DialerPage(
+        key: _dialerKey,
+        manageSystemBack: false,
+        onBackStateChanged: _onChildBackStateChanged,
+      ),
+      ProfilesPage(
+        key: _profilesKey,
+        manageSystemBack: false,
+        onBackStateChanged: _onChildBackStateChanged,
+      ),
+      MemoirPage(
+        key: _memoirKey,
+        manageSystemBack: false,
+        onBackStateChanged: _onChildBackStateChanged,
+      ),
+      const ChatPage(),
+    ];
     MemoirNotificationService.instance.requestedTabIndexNotifier
         .addListener(_onNotificationTabRequested);
     final pendingTab =
@@ -60,6 +79,56 @@ class _NavigationShellState extends State<NavigationShell> {
     super.dispose();
   }
 
+  void _onChildBackStateChanged() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _selectTab(int index, {bool recordHistory = true}) {
+    if (index == _currentIndex || index < 0 || index >= _tabs.length) return;
+    if (recordHistory) {
+      _tabHistory.remove(index);
+      _tabHistory.add(_currentIndex);
+    }
+    setState(() => _currentIndex = index);
+  }
+
+  bool get _activeTabCanHandleBack {
+    return switch (_currentIndex) {
+      0 => _dialerKey.currentState?.canHandleBack ?? false,
+      1 => _profilesKey.currentState?.canHandleBack ?? false,
+      2 => _memoirKey.currentState?.canHandleBack ?? false,
+      _ => false,
+    };
+  }
+
+  bool get _canHandleBack => _activeTabCanHandleBack || _tabHistory.isNotEmpty;
+
+  void _handleSystemBack() {
+    final handledByTab = switch (_currentIndex) {
+      0 => _dialerKey.currentState?.handleBack() ?? false,
+      1 => _profilesKey.currentState?.handleBack() ?? false,
+      2 => _memoirKey.currentState?.handleBack() ?? false,
+      _ => false,
+    };
+    if (handledByTab) {
+      _onChildBackStateChanged();
+      return;
+    }
+
+    if (_tabHistory.isNotEmpty) {
+      final previousIndex = _tabHistory.removeLast();
+      setState(() => _currentIndex = previousIndex);
+    }
+  }
+
   void _onNotificationTabRequested() {
     final target =
         MemoirNotificationService.instance.consumeRequestedTabIndex();
@@ -67,45 +136,51 @@ class _NavigationShellState extends State<NavigationShell> {
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
-    if (_currentIndex != target) {
-      setState(() => _currentIndex = target);
-    }
+    _selectTab(target);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _tabs,
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: _FloatingCapsuleNavBar(
-            currentIndex: _currentIndex,
-            onTap: (index) => setState(() => _currentIndex = index),
-            items: [
-              _CapsuleNavItem(
-                icon: LucideIcons.grid3x3,
-                label: l10n.navKeypad,
-              ),
-              _CapsuleNavItem(
-                icon: LucideIcons.user,
-                label: l10n.navProfiles,
-              ),
-              _CapsuleNavItem(
-                icon: LucideIcons.bookOpen,
-                label: l10n.navMemoir,
-              ),
-              _CapsuleNavItem(
-                icon: LucideIcons.messageSquare,
-                label: l10n.navChat,
-              ),
-            ],
+    return PopScope<Object?>(
+      key: const ValueKey('navigation_shell_pop_scope'),
+      canPop: !_canHandleBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: _tabs,
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: _FloatingCapsuleNavBar(
+              currentIndex: _currentIndex,
+              onTap: _selectTab,
+              items: [
+                _CapsuleNavItem(
+                  icon: LucideIcons.grid3x3,
+                  label: l10n.navKeypad,
+                ),
+                _CapsuleNavItem(
+                  icon: LucideIcons.user,
+                  label: l10n.navProfiles,
+                ),
+                _CapsuleNavItem(
+                  icon: LucideIcons.bookOpen,
+                  label: l10n.navMemoir,
+                ),
+                _CapsuleNavItem(
+                  icon: LucideIcons.messageSquare,
+                  label: l10n.navChat,
+                ),
+              ],
+            ),
           ),
         ),
       ),
