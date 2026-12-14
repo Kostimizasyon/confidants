@@ -1057,4 +1057,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get memoirShareConfirmButton => 'Markdown Paylaş';
+
+  @override
+  String get memoirScheduleTimeLabel => 'Memoir Saati';
+
+  @override
+  String get memoirScheduleTimeSubtitle =>
+      'Hem günlük hatırlatıcı hem saat kilidi için ortak saat';
+
+  @override
+  String memoirScheduleTimeUpdatedToast(String time) {
+    return 'Memoir saati $time olarak ayarlandı.';
+  }
 }

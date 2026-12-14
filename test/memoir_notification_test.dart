@@ -170,11 +170,12 @@ void main() {
         final reminderSwitch = find.byKey(
           const ValueKey('memoir_reminder_switch'),
         );
-        expect(reminderSwitch, findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('memoir_reminder_time_button')),
-          findsNothing,
+        final sharedTimeBtn = find.byKey(
+          const ValueKey('memoir_schedule_time_button'),
         );
+        expect(reminderSwitch, findsOneWidget);
+        // Shared time button is visible because Memoir Time Lock defaults to ON.
+        expect(sharedTimeBtn, findsOneWidget);
 
         // Permission denied -> stays OFF and shows ProteinBar error.
         await tester.ensureVisible(reminderSwitch);
@@ -189,7 +190,7 @@ void main() {
         expect(scheduled, isEmpty);
         ProteinBar.dismiss();
 
-        // Grant permission -> toggles ON, reveals time row, and schedules 14 days.
+        // Grant permission -> toggles ON and schedules 14 days using shared clock.
         MemoirNotificationService.instance.configureForTesting(
           permissionResult: true,
           clock: () => DateTime(2026, 12, 12, 18, 0),
@@ -205,59 +206,64 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(PreferencesService.instance.memoirReminderEnabled, isTrue);
-        expect(
-          find.byKey(const ValueKey('memoir_reminder_time_button')),
-          findsOneWidget,
-        );
+        expect(sharedTimeBtn, findsOneWidget);
         expect(scheduled.length, MemoirNotificationService.rollingWindowDays);
         expect(scheduled.first, tz.TZDateTime.utc(2026, 12, 12, 21, 0));
         expect(scheduledTitle, 'Time for your Memoir');
         ProteinBar.dismiss();
 
-        // Toggle OFF -> cancels scheduled reminders and hides time button.
+        // Toggle OFF -> cancels scheduled reminders.
         final cancelsBeforeOff = cancelCount;
         await tester.tap(reminderSwitch);
         await tester.pumpAndSettle();
 
         expect(PreferencesService.instance.memoirReminderEnabled, isFalse);
         expect(cancelCount, greaterThan(cancelsBeforeOff));
-        expect(
-          find.byKey(const ValueKey('memoir_reminder_time_button')),
-          findsNothing,
-        );
         ProteinBar.dismiss();
       },
     );
 
     testWidgets(
-      'Memoir Time Lock defaults to enabled at 9:00 PM and can be toggled in Settings',
+      'Memoir Time Lock and Daily Reminder share one clock that hides only when both are off',
       (WidgetTester tester) async {
         await tester.pumpWidget(_buildSettingsApp());
         await tester.pumpAndSettle();
 
         expect(PreferencesService.instance.memoirLockEnabled, isTrue);
+        expect(PreferencesService.instance.memoirHour, 21);
         expect(PreferencesService.instance.memoirLockHour, 21);
+        expect(PreferencesService.instance.memoirReminderHour, 21);
 
         final lockSwitch = find.byKey(const ValueKey('memoir_lock_switch'));
-        final lockTimeBtn = find.byKey(const ValueKey('memoir_lock_time_button'));
+        final sharedTimeBtn = find.byKey(
+          const ValueKey('memoir_schedule_time_button'),
+        );
         expect(lockSwitch, findsOneWidget);
-        expect(lockTimeBtn, findsOneWidget);
+        expect(sharedTimeBtn, findsOneWidget);
 
-        // Toggle OFF -> disables lock and hides unlock time button.
+        // Toggle Lock OFF while Reminder is also OFF -> shared clock hides.
         await tester.ensureVisible(lockSwitch);
         await tester.pumpAndSettle();
         await tester.tap(lockSwitch);
         await tester.pumpAndSettle();
 
         expect(PreferencesService.instance.memoirLockEnabled, isFalse);
-        expect(lockTimeBtn, findsNothing);
+        expect(sharedTimeBtn, findsNothing);
         ProteinBar.dismiss();
 
-        // Toggle ON -> re-enables lock and restores unlock time button.
+        // Toggle Lock back ON -> shared clock reappears.
         await tester.tap(lockSwitch);
         await tester.pumpAndSettle();
         expect(PreferencesService.instance.memoirLockEnabled, isTrue);
-        expect(lockTimeBtn, findsOneWidget);
+        expect(sharedTimeBtn, findsOneWidget);
+
+        // Updating shared clock updates BOTH lock and reminder hours together.
+        await PreferencesService.instance.setMemoirTime(hour: 22, minute: 30);
+        await tester.pumpAndSettle();
+        expect(PreferencesService.instance.memoirLockHour, 22);
+        expect(PreferencesService.instance.memoirLockMinute, 30);
+        expect(PreferencesService.instance.memoirReminderHour, 22);
+        expect(PreferencesService.instance.memoirReminderMinute, 30);
         ProteinBar.dismiss();
       },
     );

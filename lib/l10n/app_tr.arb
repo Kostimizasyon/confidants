@@ -458,5 +458,13 @@
     }
   },
   "memoirShareNoInteractionsSubtitle": "Bu kayıtta kişi düşüncesi yok",
-  "memoirShareConfirmButton": "Markdown Paylaş"
+  "memoirShareConfirmButton": "Markdown Paylaş",
+  "memoirScheduleTimeLabel": "Memoir Saati",
+  "memoirScheduleTimeSubtitle": "Hem günlük hatırlatıcı hem saat kilidi için ortak saat",
+  "memoirScheduleTimeUpdatedToast": "Memoir saati {time} olarak ayarlandı.",
+  "@memoirScheduleTimeUpdatedToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  }
 }

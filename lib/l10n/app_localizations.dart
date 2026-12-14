@@ -1919,6 +1919,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share Markdown'**
   String get memoirShareConfirmButton;
+
+  /// No description provided for @memoirScheduleTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir Time'**
+  String get memoirScheduleTimeLabel;
+
+  /// No description provided for @memoirScheduleTimeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared clock for both daily reminder and time lock'**
+  String get memoirScheduleTimeSubtitle;
+
+  /// No description provided for @memoirScheduleTimeUpdatedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Memoir time set to {time}.'**
+  String memoirScheduleTimeUpdatedToast(String time);
 }
 
 class _AppLocalizationsDelegate

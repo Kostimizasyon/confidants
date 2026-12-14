@@ -460,5 +460,13 @@
     }
   },
   "memoirShareNoInteractionsSubtitle": "No people reflections in this entry",
-  "memoirShareConfirmButton": "Share Markdown"
+  "memoirShareConfirmButton": "Share Markdown",
+  "memoirScheduleTimeLabel": "Memoir Time",
+  "memoirScheduleTimeSubtitle": "Shared clock for both daily reminder and time lock",
+  "memoirScheduleTimeUpdatedToast": "Memoir time set to {time}.",
+  "@memoirScheduleTimeUpdatedToast": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  }
 }

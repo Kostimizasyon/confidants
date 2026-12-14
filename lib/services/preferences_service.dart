@@ -22,6 +22,8 @@ class PreferencesService {
   static const String _keyMemoirLockEnabled = 'memoir_lock_enabled';
   static const String _keyMemoirLockHour = 'memoir_lock_hour';
   static const String _keyMemoirLockMinute = 'memoir_lock_minute';
+  static const String _keyMemoirScheduleHour = 'memoir_schedule_hour';
+  static const String _keyMemoirScheduleMinute = 'memoir_schedule_minute';
   static const String defaultOllamaBaseUrl = 'http://127.0.0.1:11434';
 
   SharedPreferences? _prefs;
@@ -43,13 +45,16 @@ class PreferencesService {
       ValueNotifier<String?>(null);
   final ValueNotifier<bool> memoirReminderEnabledNotifier =
       ValueNotifier<bool>(false);
-  final ValueNotifier<int> memoirReminderHourNotifier = ValueNotifier<int>(21);
-  final ValueNotifier<int> memoirReminderMinuteNotifier = ValueNotifier<int>(0);
   final ValueNotifier<bool> memoirLockEnabledNotifier =
       ValueNotifier<bool>(true);
-  final ValueNotifier<int> memoirLockHourNotifier = ValueNotifier<int>(21);
-  final ValueNotifier<int> memoirLockMinuteNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<int> memoirHourNotifier = ValueNotifier<int>(21);
+  final ValueNotifier<int> memoirMinuteNotifier = ValueNotifier<int>(0);
   final ValueNotifier<int> appRefreshRevision = ValueNotifier<int>(0);
+
+  ValueNotifier<int> get memoirReminderHourNotifier => memoirHourNotifier;
+  ValueNotifier<int> get memoirReminderMinuteNotifier => memoirMinuteNotifier;
+  ValueNotifier<int> get memoirLockHourNotifier => memoirHourNotifier;
+  ValueNotifier<int> get memoirLockMinuteNotifier => memoirMinuteNotifier;
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -73,15 +78,18 @@ class PreferencesService {
         _prefs!.getString(_keyLastFinalizedMemoirDate);
     memoirReminderEnabledNotifier.value =
         _prefs!.getBool(_keyMemoirReminderEnabled) ?? false;
-    memoirReminderHourNotifier.value =
-        _prefs!.getInt(_keyMemoirReminderHour) ?? 21;
-    memoirReminderMinuteNotifier.value =
-        _prefs!.getInt(_keyMemoirReminderMinute) ?? 0;
     memoirLockEnabledNotifier.value =
         _prefs!.getBool(_keyMemoirLockEnabled) ?? true;
-    memoirLockHourNotifier.value = _prefs!.getInt(_keyMemoirLockHour) ?? 21;
-    memoirLockMinuteNotifier.value =
-        _prefs!.getInt(_keyMemoirLockMinute) ?? 0;
+    final storedHour = _prefs!.getInt(_keyMemoirScheduleHour) ??
+        _prefs!.getInt(_keyMemoirLockHour) ??
+        _prefs!.getInt(_keyMemoirReminderHour) ??
+        21;
+    final storedMinute = _prefs!.getInt(_keyMemoirScheduleMinute) ??
+        _prefs!.getInt(_keyMemoirLockMinute) ??
+        _prefs!.getInt(_keyMemoirReminderMinute) ??
+        0;
+    memoirHourNotifier.value = storedHour.clamp(0, 23);
+    memoirMinuteNotifier.value = storedMinute.clamp(0, 59);
   }
 
   bool get isDarkMode => isDarkModeNotifier.value;
@@ -108,15 +116,19 @@ class PreferencesService {
 
   bool get memoirReminderEnabled => memoirReminderEnabledNotifier.value;
 
-  int get memoirReminderHour => memoirReminderHourNotifier.value;
+  int get memoirHour => memoirHourNotifier.value;
 
-  int get memoirReminderMinute => memoirReminderMinuteNotifier.value;
+  int get memoirMinute => memoirMinuteNotifier.value;
+
+  int get memoirReminderHour => memoirHourNotifier.value;
+
+  int get memoirReminderMinute => memoirMinuteNotifier.value;
 
   bool get memoirLockEnabled => memoirLockEnabledNotifier.value;
 
-  int get memoirLockHour => memoirLockHourNotifier.value;
+  int get memoirLockHour => memoirHourNotifier.value;
 
-  int get memoirLockMinute => memoirLockMinuteNotifier.value;
+  int get memoirLockMinute => memoirMinuteNotifier.value;
 
   /// Fast 0 ms check against the in-memory/SharedPreferences finalized date flag.
   bool isMemoirFinalizedForDateFast(String dateKey) =>
@@ -141,6 +153,25 @@ class PreferencesService {
     }
   }
 
+  /// Updates the unified Memoir schedule hour/minute shared by both the
+  /// daily reminder notification and the Memoir time lock.
+  Future<void> setMemoirTime({
+    required int hour,
+    required int minute,
+  }) async {
+    final prefs = _prefs ?? await SharedPreferences.getInstance();
+    final clampedHour = hour.clamp(0, 23);
+    final clampedMinute = minute.clamp(0, 59);
+    await prefs.setInt(_keyMemoirScheduleHour, clampedHour);
+    await prefs.setInt(_keyMemoirScheduleMinute, clampedMinute);
+    await prefs.setInt(_keyMemoirReminderHour, clampedHour);
+    await prefs.setInt(_keyMemoirReminderMinute, clampedMinute);
+    await prefs.setInt(_keyMemoirLockHour, clampedHour);
+    await prefs.setInt(_keyMemoirLockMinute, clampedMinute);
+    memoirHourNotifier.value = clampedHour;
+    memoirMinuteNotifier.value = clampedMinute;
+  }
+
   Future<void> setMemoirReminder({
     required bool enabled,
     int? hour,
@@ -149,15 +180,11 @@ class PreferencesService {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setBool(_keyMemoirReminderEnabled, enabled);
     memoirReminderEnabledNotifier.value = enabled;
-    if (hour != null) {
-      final clampedHour = hour.clamp(0, 23);
-      await prefs.setInt(_keyMemoirReminderHour, clampedHour);
-      memoirReminderHourNotifier.value = clampedHour;
-    }
-    if (minute != null) {
-      final clampedMinute = minute.clamp(0, 59);
-      await prefs.setInt(_keyMemoirReminderMinute, clampedMinute);
-      memoirReminderMinuteNotifier.value = clampedMinute;
+    if (hour != null || minute != null) {
+      await setMemoirTime(
+        hour: hour ?? memoirHourNotifier.value,
+        minute: minute ?? memoirMinuteNotifier.value,
+      );
     }
   }
 
@@ -169,15 +196,11 @@ class PreferencesService {
     final prefs = _prefs ?? await SharedPreferences.getInstance();
     await prefs.setBool(_keyMemoirLockEnabled, enabled);
     memoirLockEnabledNotifier.value = enabled;
-    if (hour != null) {
-      final clampedHour = hour.clamp(0, 23);
-      await prefs.setInt(_keyMemoirLockHour, clampedHour);
-      memoirLockHourNotifier.value = clampedHour;
-    }
-    if (minute != null) {
-      final clampedMinute = minute.clamp(0, 59);
-      await prefs.setInt(_keyMemoirLockMinute, clampedMinute);
-      memoirLockMinuteNotifier.value = clampedMinute;
+    if (hour != null || minute != null) {
+      await setMemoirTime(
+        hour: hour ?? memoirHourNotifier.value,
+        minute: minute ?? memoirMinuteNotifier.value,
+      );
     }
   }
 

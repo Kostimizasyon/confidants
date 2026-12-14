@@ -1058,4 +1058,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoirShareConfirmButton => 'Share Markdown';
+
+  @override
+  String get memoirScheduleTimeLabel => 'Memoir Time';
+
+  @override
+  String get memoirScheduleTimeSubtitle =>
+      'Shared clock for both daily reminder and time lock';
+
+  @override
+  String memoirScheduleTimeUpdatedToast(String time) {
+    return 'Memoir time set to $time.';
+  }
 }
