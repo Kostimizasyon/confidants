@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimal monochrome tilted hat crown + band gap + brim + rising flame for Android status bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6.8,5.2 C9.2,3.8 13.8,3.6 16.5,4.8 L15.1,12.2 C12.8,11.6 10.2,11.7 8.1,12.4 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3.6,14.8 C5.8,13.1 10.6,12.6 15.2,13.5 C16.2,13.7 16.8,14.4 16.3,15.1 C14.4,16.2 8.2,16.7 4.2,16.0 C3.3,15.8 3.0,15.3 3.6,14.8 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.6,10.2 C19.8,12.4 21.4,14.2 21.2,16.8 C21.0,19.2 19.1,20.8 16.8,20.6 C14.8,20.4 13.6,18.8 13.9,17.0 C14.1,15.7 15.1,14.9 15.8,14.0 C15.7,15.3 16.4,16.1 17.2,16.0 C18.2,15.9 18.4,14.5 18.0,13.1 C17.8,12.2 18.1,11.1 18.6,10.2 Z" />
+</vector>

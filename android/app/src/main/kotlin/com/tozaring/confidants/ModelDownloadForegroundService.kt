@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
@@ -18,32 +20,47 @@ class ModelDownloadForegroundService : Service() {
         const val CHANNEL_ID = "confidants_model_download_channel"
         const val NOTIFICATION_ID = 4402
         const val COMPLETE_NOTIFICATION_ID = 4403
+        private const val CANCEL_REQUEST_CODE = 4410
+        private const val OPEN_CHAT_REQUEST_CODE = 4411
+        private const val ACCENT_BLUE_COLOR = 0xFF415A77.toInt()
 
         const val ACTION_START_OR_UPDATE = "com.tozaring.confidants.START_OR_UPDATE_DOWNLOAD"
         const val ACTION_STOP = "com.tozaring.confidants.STOP_DOWNLOAD"
+        const val ACTION_CANCEL_FROM_NOTIFICATION = "com.tozaring.confidants.CANCEL_DOWNLOAD_FROM_NOTIF"
 
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"
         const val EXTRA_PROGRESS = "progress"
+        const val EXTRA_CHANNEL_NAME = "channelName"
+        const val EXTRA_CHANNEL_DESC = "channelDescription"
+        const val EXTRA_CANCEL_LABEL = "cancelLabel"
         const val EXTRA_COMPLETED_TITLE = "completedTitle"
         const val EXTRA_COMPLETED_BODY = "completedBody"
+        const val EXTRA_OPEN_TAB = "open_tab"
 
-        fun ensureChannel(context: Context) {
+        @Volatile
+        var onCancelRequested: (() -> Unit)? = null
+
+        fun ensureChannel(
+            context: Context,
+            channelName: String? = null,
+            channelDescription: String? = null
+        ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager =
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                val existing = manager.getNotificationChannel(CHANNEL_ID)
-                if (existing == null) {
-                    val channel = NotificationChannel(
-                        CHANNEL_ID,
-                        "AI Model Downloads",
-                        NotificationManager.IMPORTANCE_LOW
-                    ).apply {
-                        description = "Shows progress while downloading local AI models"
-                        setShowBadge(false)
-                    }
-                    manager.createNotificationChannel(channel)
+                val resolvedName = channelName?.takeIf { it.isNotBlank() } ?: "AI Model Downloads"
+                val resolvedDesc = channelDescription?.takeIf { it.isNotBlank() }
+                    ?: "Progress notifications while downloading local AI models"
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    resolvedName,
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = resolvedDesc
+                    setShowBadge(false)
                 }
+                manager.createNotificationChannel(channel)
             }
         }
     }
@@ -58,7 +75,21 @@ class ModelDownloadForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val channelName = intent?.getStringExtra(EXTRA_CHANNEL_NAME)
+        val channelDesc = intent?.getStringExtra(EXTRA_CHANNEL_DESC)
+        if (!channelName.isNullOrBlank() || !channelDesc.isNullOrBlank()) {
+            ensureChannel(this, channelName, channelDesc)
+        }
+
         when (intent?.action) {
+            ACTION_CANCEL_FROM_NOTIFICATION -> {
+                stopForegroundCompat()
+                Handler(Looper.getMainLooper()).post {
+                    onCancelRequested?.invoke()
+                }
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ACTION_STOP -> {
                 val completedTitle = intent.getStringExtra(EXTRA_COMPLETED_TITLE)
                 val completedBody = intent.getStringExtra(EXTRA_COMPLETED_BODY)
@@ -73,7 +104,9 @@ class ModelDownloadForegroundService : Service() {
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Downloading AI Model"
                 val body = intent.getStringExtra(EXTRA_BODY) ?: ""
                 val progress = intent.getIntExtra(EXTRA_PROGRESS, 0).coerceIn(0, 100)
-                val notification = buildProgressNotification(title, body, progress)
+                val cancelLabel =
+                    intent.getStringExtra(EXTRA_CANCEL_LABEL)?.takeIf { it.isNotBlank() } ?: "Cancel"
+                val notification = buildProgressNotification(title, body, progress, cancelLabel)
 
                 if (!isForegroundStarted) {
                     isForegroundStarted = true
@@ -105,7 +138,8 @@ class ModelDownloadForegroundService : Service() {
     private fun buildProgressNotification(
         title: String,
         body: String,
-        progress: Int
+        progress: Int,
+        cancelLabel: String
     ): Notification {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = if (launchIntent != null) {
@@ -119,25 +153,50 @@ class ModelDownloadForegroundService : Service() {
             null
         }
 
+        val cancelIntent = Intent(this, ModelDownloadForegroundService::class.java).apply {
+            action = ACTION_CANCEL_FROM_NOTIFICATION
+        }
+        val cancelPendingIntent = PendingIntent.getService(
+            this,
+            CANCEL_REQUEST_CODE,
+            cancelIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_confidants)
+            .setColor(ACCENT_BLUE_COLOR)
             .setContentTitle(title)
             .setContentText(body)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, progress, false)
             .setContentIntent(pendingIntent)
+            .addAction(0, cancelLabel, cancelPendingIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
     private fun showFinishedNotification(title: String, body: String) {
         try {
+            val openChatIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_TAB, "chat")
+            }
+            val openChatPendingIntent = PendingIntent.getActivity(
+                this,
+                OPEN_CHAT_REQUEST_CODE,
+                openChatIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setSmallIcon(R.drawable.ic_stat_confidants)
+                .setColor(ACCENT_BLUE_COLOR)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setContentIntent(openChatPendingIntent)
                 .setAutoCancel(true)
                 .build()
             manager.notify(COMPLETE_NOTIFICATION_ID, notification)

@@ -1937,6 +1937,58 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Memoir time set to {time}.'**
   String memoirScheduleTimeUpdatedToast(String time);
+
+  /// No description provided for @modelDownloadNotifChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Model Downloads'**
+  String get modelDownloadNotifChannelName;
+
+  /// No description provided for @modelDownloadNotifChannelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress notifications while downloading local AI models'**
+  String get modelDownloadNotifChannelDesc;
+
+  /// No description provided for @modelDownloadNotifProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {model}'**
+  String modelDownloadNotifProgressTitle(String model);
+
+  /// No description provided for @modelDownloadNotifStartingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting download...'**
+  String get modelDownloadNotifStartingBody;
+
+  /// No description provided for @modelDownloadNotifProgressBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% • {downloaded} / {total}'**
+  String modelDownloadNotifProgressBody(
+    int percent,
+    String downloaded,
+    String total,
+  );
+
+  /// No description provided for @modelDownloadNotifCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get modelDownloadNotifCancelAction;
+
+  /// No description provided for @modelDownloadNotifDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} ready'**
+  String modelDownloadNotifDoneTitle(String model);
+
+  /// No description provided for @modelDownloadNotifDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Model installed and ready for offline chat.'**
+  String get modelDownloadNotifDoneBody;
 }
 
 class _AppLocalizationsDelegate

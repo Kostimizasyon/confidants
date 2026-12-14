@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Bundle
 import android.provider.CallLog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -21,6 +22,36 @@ class MainActivity : FlutterFragmentActivity() {
     private val notificationPermissionRequestCode = 4402
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var downloadMethodChannel: MethodChannel? = null
+    private var pendingOpenTab: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val initialTab = intent?.getStringExtra(ModelDownloadForegroundService.EXTRA_OPEN_TAB)
+        if (!initialTab.isNullOrBlank()) {
+            pendingOpenTab = initialTab
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val tab = intent.getStringExtra(ModelDownloadForegroundService.EXTRA_OPEN_TAB)
+        if (!tab.isNullOrBlank()) {
+            val channel = downloadMethodChannel
+            if (channel != null) {
+                channel.invokeMethod("onOpenTabRequested", tab)
+            } else {
+                pendingOpenTab = tab
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        ModelDownloadForegroundService.onCancelRequested = null
+        downloadMethodChannel = null
+        super.onDestroy()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -59,8 +90,19 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, downloadChannel).setMethodCallHandler { call, result ->
+        val dlChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, downloadChannel)
+        downloadMethodChannel = dlChannel
+        ModelDownloadForegroundService.onCancelRequested = {
+            downloadMethodChannel?.invokeMethod("onNotificationCancelRequested", null)
+        }
+
+        dlChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "consumePendingOpenTab" -> {
+                    val tab = pendingOpenTab
+                    pendingOpenTab = null
+                    result.success(tab)
+                }
                 "isConnectedToWifi" -> {
                     result.success(checkIsOnWifiOrEthernet())
                 }
@@ -88,12 +130,18 @@ class MainActivity : FlutterFragmentActivity() {
                     val title = call.argument<String>("title") ?: "Downloading AI Model"
                     val body = call.argument<String>("body") ?: ""
                     val progress = call.argument<Int>("progress") ?: 0
+                    val channelName = call.argument<String>("channelName")
+                    val channelDesc = call.argument<String>("channelDescription")
+                    val cancelLabel = call.argument<String>("cancelLabel")
                     try {
                         val intent = Intent(this, ModelDownloadForegroundService::class.java).apply {
                             action = ModelDownloadForegroundService.ACTION_START_OR_UPDATE
                             putExtra(ModelDownloadForegroundService.EXTRA_TITLE, title)
                             putExtra(ModelDownloadForegroundService.EXTRA_BODY, body)
                             putExtra(ModelDownloadForegroundService.EXTRA_PROGRESS, progress)
+                            putExtra(ModelDownloadForegroundService.EXTRA_CHANNEL_NAME, channelName)
+                            putExtra(ModelDownloadForegroundService.EXTRA_CHANNEL_DESC, channelDesc)
+                            putExtra(ModelDownloadForegroundService.EXTRA_CANCEL_LABEL, cancelLabel)
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             startForegroundService(intent)
@@ -108,11 +156,15 @@ class MainActivity : FlutterFragmentActivity() {
                 "stopDownload" -> {
                     val completedTitle = call.argument<String>("completedTitle")
                     val completedBody = call.argument<String>("completedBody")
+                    val channelName = call.argument<String>("channelName")
+                    val channelDesc = call.argument<String>("channelDescription")
                     try {
                         val intent = Intent(this, ModelDownloadForegroundService::class.java).apply {
                             action = ModelDownloadForegroundService.ACTION_STOP
                             putExtra(ModelDownloadForegroundService.EXTRA_COMPLETED_TITLE, completedTitle)
                             putExtra(ModelDownloadForegroundService.EXTRA_COMPLETED_BODY, completedBody)
+                            putExtra(ModelDownloadForegroundService.EXTRA_CHANNEL_NAME, channelName)
+                            putExtra(ModelDownloadForegroundService.EXTRA_CHANNEL_DESC, channelDesc)
                         }
                         startService(intent)
                         result.success(true)

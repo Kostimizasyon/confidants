@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:confidants/frontend/settings_page/settings_page.dart';
+import 'package:confidants/frontend/util/navigation_shell.dart';
 import 'package:confidants/frontend/util/proteinbar.dart';
 import 'package:confidants/l10n/app_localizations.dart';
 import 'package:confidants/services/database_helper.dart';
@@ -265,6 +266,48 @@ void main() {
         expect(PreferencesService.instance.memoirReminderHour, 22);
         expect(PreferencesService.instance.memoirReminderMinute, 30);
         ProteinBar.dismiss();
+      },
+    );
+
+    testWidgets(
+      'notification tap payload routes NavigationShell to Memoir or Chat tab and uses monochrome icon',
+      (WidgetTester tester) async {
+        expect(
+          MemoirNotificationService.androidSmallIcon,
+          '@drawable/ic_stat_confidants',
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: NavigationShell(),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // Tapping Memoir reminder notification jumps to Memoir tab (index 2).
+        MemoirNotificationService.instance.handleNotificationPayload(
+          'memoir_daily_reminder',
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          tester.widget<IndexedStack>(find.byType(IndexedStack)).index,
+          MemoirNotificationService.memoirTabIndex,
+        );
+
+        // Tapping model download completed notification jumps to Chat tab (index 3).
+        MemoirNotificationService.instance.handleNotificationPayload('chat');
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          tester.widget<IndexedStack>(find.byType(IndexedStack)).index,
+          MemoirNotificationService.chatTabIndex,
+        );
       },
     );
   });

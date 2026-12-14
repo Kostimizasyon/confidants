@@ -1070,4 +1070,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String memoirScheduleTimeUpdatedToast(String time) {
     return 'Memoir time set to $time.';
   }
+
+  @override
+  String get modelDownloadNotifChannelName => 'AI Model Downloads';
+
+  @override
+  String get modelDownloadNotifChannelDesc =>
+      'Progress notifications while downloading local AI models';
+
+  @override
+  String modelDownloadNotifProgressTitle(String model) {
+    return 'Downloading $model';
+  }
+
+  @override
+  String get modelDownloadNotifStartingBody => 'Starting download...';
+
+  @override
+  String modelDownloadNotifProgressBody(
+    int percent,
+    String downloaded,
+    String total,
+  ) {
+    return '$percent% • $downloaded / $total';
+  }
+
+  @override
+  String get modelDownloadNotifCancelAction => 'Cancel';
+
+  @override
+  String modelDownloadNotifDoneTitle(String model) {
+    return '$model ready';
+  }
+
+  @override
+  String get modelDownloadNotifDoneBody =>
+      'Model installed and ready for offline chat.';
 }

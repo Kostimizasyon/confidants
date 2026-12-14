@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../services/memoir_notification_service.dart';
 import '../chat_page/chat_page.dart';
 import '../dialer_page/dialer_page.dart';
 import '../memoir_page/memoir_page.dart';
@@ -43,6 +44,32 @@ class _NavigationShellState extends State<NavigationShell> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    MemoirNotificationService.instance.requestedTabIndexNotifier
+        .addListener(_onNotificationTabRequested);
+    final pendingTab =
+        MemoirNotificationService.instance.consumeRequestedTabIndex();
+    if (pendingTab != null && pendingTab >= 0 && pendingTab < _tabs.length) {
+      _currentIndex = pendingTab;
+    }
+  }
+
+  @override
+  void dispose() {
+    MemoirNotificationService.instance.requestedTabIndexNotifier
+        .removeListener(_onNotificationTabRequested);
+    super.dispose();
+  }
+
+  void _onNotificationTabRequested() {
+    final target =
+        MemoirNotificationService.instance.consumeRequestedTabIndex();
+    if (target == null || target < 0 || target >= _tabs.length || !mounted) {
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (_currentIndex != target) {
+      setState(() => _currentIndex = target);
+    }
   }
 
   @override

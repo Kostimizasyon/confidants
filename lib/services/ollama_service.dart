@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:confidants/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../data_models/ai_model_config.dart';
 import 'ai_tools_service.dart';
+import 'memoir_notification_service.dart';
 import 'preferences_service.dart';
 
 /// Manages on-device GGUF model downloads from HuggingFace (`AiModelConfig.downloadUrl`),
@@ -49,6 +52,7 @@ class OllamaService {
   String? _lastInstallError;
   bool _wasCancelled = false;
   bool _cancelRequested = false;
+  bool _nativeBridgeInitialized = false;
   HttpClient? _activeDownloadClient;
 
   LlamaEngine? _engine;
@@ -208,10 +212,61 @@ class OllamaService {
     }
   }
 
+  /// Initializes the Android notification bridge so tapping the notification's
+  /// Cancel button aborts an active download and tapping a completed download
+  /// routes straight to the Chat tab.
+  Future<void> initNotificationBridge() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    _ensureNativeChannelHandler();
+    try {
+      final pendingTab = await _downloadChannel.invokeMethod<String>(
+        'consumePendingOpenTab',
+      );
+      if (pendingTab != null && pendingTab.isNotEmpty) {
+        MemoirNotificationService.instance.handleNotificationPayload(
+          pendingTab,
+        );
+      }
+    } on Object {
+      // Ignore if native channel is unavailable (e.g. unit tests)
+    }
+  }
+
+  void _ensureNativeChannelHandler() {
+    if (_nativeBridgeInitialized) return;
+    _nativeBridgeInitialized = true;
+    _downloadChannel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'onNotificationCancelRequested':
+          await cancelDownload();
+          break;
+        case 'onOpenTabRequested':
+          final tab = call.arguments as String?;
+          MemoirNotificationService.instance.handleNotificationPayload(tab);
+          break;
+      }
+    });
+  }
+
+  AppLocalizations _resolveActiveL10n() {
+    final code = _prefs.languageCode;
+    if (code == 'en') return lookupAppLocalizations(const Locale('en'));
+    if (code == 'tr') return lookupAppLocalizations(const Locale('tr'));
+    try {
+      final platformLocale =
+          WidgetsBinding.instance.platformDispatcher.locale;
+      if (platformLocale.languageCode == 'tr') {
+        return lookupAppLocalizations(const Locale('tr'));
+      }
+    } catch (_) {}
+    return lookupAppLocalizations(const Locale('en'));
+  }
+
   Future<void> _updateNativeDownloadNotification({
     required String title,
     required String body,
     required int progress,
+    required AppLocalizations l10n,
   }) async {
     if (_simulateInstallForTest ||
         _simulatedInstallFailureForTest != null ||
@@ -219,11 +274,15 @@ class OllamaService {
         !Platform.isAndroid) {
       return;
     }
+    _ensureNativeChannelHandler();
     try {
       await _downloadChannel.invokeMethod<bool>('startOrUpdateDownload', {
         'title': title,
         'body': body,
         'progress': progress,
+        'channelName': l10n.modelDownloadNotifChannelName,
+        'channelDescription': l10n.modelDownloadNotifChannelDesc,
+        'cancelLabel': l10n.modelDownloadNotifCancelAction,
       });
     } on Object {
       // Ignore notification error
@@ -233,6 +292,7 @@ class OllamaService {
   Future<void> _stopNativeDownloadNotification({
     String? completedTitle,
     String? completedBody,
+    AppLocalizations? l10n,
   }) async {
     if (_simulateInstallForTest ||
         _simulatedInstallFailureForTest != null ||
@@ -244,6 +304,8 @@ class OllamaService {
       await _downloadChannel.invokeMethod<bool>('stopDownload', {
         'completedTitle': completedTitle,
         'completedBody': completedBody,
+        'channelName': l10n?.modelDownloadNotifChannelName,
+        'channelDescription': l10n?.modelDownloadNotifChannelDesc,
       });
     } on Object {
       // Ignore notification stop error
@@ -364,15 +426,17 @@ class OllamaService {
     }
 
     final config = AiModelConfig.resolve(selectedId: modelId);
+    final l10n = _resolveActiveL10n();
     final effectiveUrl = _downloadUrlOverrideForTest ?? config.downloadUrl;
     installingModelIdNotifier.value = modelId;
     installProgressNotifier.value = 0.01;
 
     await _requestNativeDownloadPermissions();
     await _updateNativeDownloadNotification(
-      title: config.displayName,
-      body: '0% • 0.0 MB',
+      title: l10n.modelDownloadNotifProgressTitle(config.displayName),
+      body: l10n.modelDownloadNotifStartingBody,
       progress: 0,
+      l10n: l10n,
     );
 
     try {
@@ -382,6 +446,7 @@ class OllamaService {
         config: config,
         url: effectiveUrl,
         targetFile: targetFile,
+        l10n: l10n,
       );
 
       if (_cancelRequested) {
@@ -394,8 +459,9 @@ class OllamaService {
         _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
         await _stopNativeDownloadNotification(
-          completedTitle: config.displayName,
-          completedBody: '100% • ${config.defaultFileName}',
+          completedTitle: l10n.modelDownloadNotifDoneTitle(config.displayName),
+          completedBody: l10n.modelDownloadNotifDoneBody,
+          l10n: l10n,
         );
         return true;
       }
@@ -406,8 +472,9 @@ class OllamaService {
         _lastInstallError = null;
         await _prefs.markModelInstalled(modelId);
         await _stopNativeDownloadNotification(
-          completedTitle: config.displayName,
-          completedBody: '100% • ${config.ollamaTag}',
+          completedTitle: l10n.modelDownloadNotifDoneTitle(config.displayName),
+          completedBody: l10n.modelDownloadNotifDoneBody,
+          l10n: l10n,
         );
         return true;
       }
@@ -456,6 +523,7 @@ class OllamaService {
     required AiModelConfig config,
     required String url,
     required File targetFile,
+    required AppLocalizations l10n,
   }) async {
     final partFile = File('${targetFile.path}.part');
     IOSink? sink;
@@ -555,9 +623,14 @@ class OllamaService {
               totalBytes > 0 ? formatBytes(totalBytes) : '...';
           unawaited(
             _updateNativeDownloadNotification(
-              title: config.displayName,
-              body: '$percent% • $dlStr / $totalStr',
+              title: l10n.modelDownloadNotifProgressTitle(config.displayName),
+              body: l10n.modelDownloadNotifProgressBody(
+                percent,
+                dlStr,
+                totalStr,
+              ),
               progress: percent,
+              l10n: l10n,
             ),
           );
         }

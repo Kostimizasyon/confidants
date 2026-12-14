@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import '../frontend/theme/app_colors.dart';
 import 'memoir_service.dart';
 import 'preferences_service.dart';
 
@@ -31,9 +32,17 @@ class MemoirNotificationService {
   static const int baseReminderId = 4100;
   static const int rollingWindowDays = 14;
   static const String channelId = 'memoir_daily_reminder';
+  static const String androidSmallIcon = '@drawable/ic_stat_confidants';
+  static const int memoirTabIndex = 2;
+  static const int chatTabIndex = 3;
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+
+  /// Pending bottom-tab index requested by tapping a notification
+  /// (`2` = Memoir, `3` = Chat), consumed by `NavigationShell`.
+  final ValueNotifier<int?> requestedTabIndexNotifier =
+      ValueNotifier<int?>(null);
 
   PreferencesService _prefs = PreferencesService.instance;
   MemoirService _memoirService = MemoirService.instance;
@@ -74,6 +83,35 @@ class MemoirNotificationService {
     _locationOverrideForTesting = null;
     _scheduleHookForTesting = null;
     _cancelHookForTesting = null;
+    requestedTabIndexNotifier.value = null;
+  }
+
+  /// Requests that `NavigationShell` switch to [tabIndex] (e.g. from a
+  /// notification tap).
+  void requestTabNavigation(int tabIndex) {
+    requestedTabIndexNotifier.value = tabIndex;
+  }
+
+  /// Returns and clears any pending notification-driven tab navigation.
+  int? consumeRequestedTabIndex() {
+    final target = requestedTabIndexNotifier.value;
+    if (target != null) {
+      requestedTabIndexNotifier.value = null;
+    }
+    return target;
+  }
+
+  /// Routes a notification payload string to its target `NavigationShell` tab.
+  void handleNotificationPayload(String? payload) {
+    switch (payload) {
+      case 'memoir_daily_reminder':
+      case 'memoir':
+        requestTabNavigation(memoirTabIndex);
+        break;
+      case 'chat':
+        requestTabNavigation(chatTabIndex);
+        break;
+    }
   }
 
   bool get _isTestIntercepted =>
@@ -118,14 +156,23 @@ class MemoirNotificationService {
     }
     try {
       const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(androidSmallIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
         ),
       );
-      await _plugin.initialize(settings: settings);
+      await _plugin.initialize(
+        settings: settings,
+        onDidReceiveNotificationResponse: (response) {
+          handleNotificationPayload(response.payload);
+        },
+      );
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        handleNotificationPayload(launchDetails?.notificationResponse?.payload);
+      }
       _pluginInitialized = true;
       return true;
     } catch (_) {
@@ -247,6 +294,8 @@ class MemoirNotificationService {
         channelId,
         l10n.memoirReminderNotifChannelName,
         channelDescription: l10n.memoirReminderNotifChannelDesc,
+        icon: androidSmallIcon,
+        color: AppColors.accentBlue,
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),

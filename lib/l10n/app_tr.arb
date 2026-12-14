@@ -466,5 +466,30 @@
     "placeholders": {
       "time": { "type": "String" }
     }
-  }
+  },
+  "modelDownloadNotifChannelName": "Yapay Zeka Model İndirmeleri",
+  "modelDownloadNotifChannelDesc": "Yerel yapay zeka modelleri indirilirken ilerleme bildirimleri",
+  "modelDownloadNotifProgressTitle": "{model} indiriliyor",
+  "@modelDownloadNotifProgressTitle": {
+    "placeholders": {
+      "model": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifStartingBody": "İndirme başlatılıyor...",
+  "modelDownloadNotifProgressBody": "{percent}% • {downloaded} / {total}",
+  "@modelDownloadNotifProgressBody": {
+    "placeholders": {
+      "percent": { "type": "int" },
+      "downloaded": { "type": "String" },
+      "total": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifCancelAction": "İptal",
+  "modelDownloadNotifDoneTitle": "{model} hazır",
+  "@modelDownloadNotifDoneTitle": {
+    "placeholders": {
+      "model": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifDoneBody": "Model yüklendi ve çevrimdışı sohbete hazır."
 }

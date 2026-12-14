@@ -468,5 +468,30 @@
     "placeholders": {
       "time": { "type": "String" }
     }
-  }
+  },
+  "modelDownloadNotifChannelName": "AI Model Downloads",
+  "modelDownloadNotifChannelDesc": "Progress notifications while downloading local AI models",
+  "modelDownloadNotifProgressTitle": "Downloading {model}",
+  "@modelDownloadNotifProgressTitle": {
+    "placeholders": {
+      "model": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifStartingBody": "Starting download...",
+  "modelDownloadNotifProgressBody": "{percent}% • {downloaded} / {total}",
+  "@modelDownloadNotifProgressBody": {
+    "placeholders": {
+      "percent": { "type": "int" },
+      "downloaded": { "type": "String" },
+      "total": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifCancelAction": "Cancel",
+  "modelDownloadNotifDoneTitle": "{model} ready",
+  "@modelDownloadNotifDoneTitle": {
+    "placeholders": {
+      "model": { "type": "String" }
+    }
+  },
+  "modelDownloadNotifDoneBody": "Model installed and ready for offline chat."
 }

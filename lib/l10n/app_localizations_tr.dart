@@ -1069,4 +1069,40 @@ class AppLocalizationsTr extends AppLocalizations {
   String memoirScheduleTimeUpdatedToast(String time) {
     return 'Memoir saati $time olarak ayarlandı.';
   }
+
+  @override
+  String get modelDownloadNotifChannelName => 'Yapay Zeka Model İndirmeleri';
+
+  @override
+  String get modelDownloadNotifChannelDesc =>
+      'Yerel yapay zeka modelleri indirilirken ilerleme bildirimleri';
+
+  @override
+  String modelDownloadNotifProgressTitle(String model) {
+    return '$model indiriliyor';
+  }
+
+  @override
+  String get modelDownloadNotifStartingBody => 'İndirme başlatılıyor...';
+
+  @override
+  String modelDownloadNotifProgressBody(
+    int percent,
+    String downloaded,
+    String total,
+  ) {
+    return '$percent% • $downloaded / $total';
+  }
+
+  @override
+  String get modelDownloadNotifCancelAction => 'İptal';
+
+  @override
+  String modelDownloadNotifDoneTitle(String model) {
+    return '$model hazır';
+  }
+
+  @override
+  String get modelDownloadNotifDoneBody =>
+      'Model yüklendi ve çevrimdışı sohbete hazır.';
 }
